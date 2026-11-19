@@ -460,7 +460,7 @@ function __makeProceduralStud(){
 }
 function loadStudTexture(){
   return new Promise(res=>{
-    const cands=['stud.png','Stud.png','/stud.png'];let i=0;
+    const cands=['/images/stud.png','stud.png','Stud.png','/stud.png'];let i=0;
     const next=()=>{
       if(i>=cands.length){__studBase=__makeProceduralStud();res();return;}
       __texLoader.load(cands[i++],t=>{
@@ -1880,7 +1880,7 @@ const Studio={
         inst._notifyWelds();
       }
     });
-    this.scene.add(this.gizmo);
+    this.scene.add(this.gizmo.getHelper());
   },
 
   refreshExplorer(){
@@ -2382,7 +2382,7 @@ const Studio={
 
   
   async launchGame(){
-    if(this._testWindow && !this._testWindow.closed){
+    if(this._testFrame){
       this.stopGameTest();
       return;
     }
@@ -2406,16 +2406,21 @@ const Studio={
     url.searchParams.set('game',slug);
     url.searchParams.set('preview',previewKey);
     url.searchParams.set('studioTest','1');
-    const win=window.open(url.toString(),'markupia-studio-test');
-    if(!win){
-      this.log('Play popup blocked. Allow popups for Markupia.','error');
-      localStorage.removeItem(previewKey);return;
-    }
-    this._testWindow=win;
+    // Embed the real game inside the Studio viewport: no popup required.
+    const viewport=document.getElementById('viewport');
+    const frame=document.createElement('iframe');
+    frame.id='markupia-studio-play-frame';
+    frame.title='Markupia Studio Play Test';
+    frame.setAttribute('allow','autoplay; fullscreen; gamepad');
+    frame.style.cssText='position:absolute;left:0;right:0;top:31px;bottom:0;width:100%;height:calc(100% - 31px);border:0;background:#101014;z-index:65;display:block';
+    frame.addEventListener('error',()=>this.log('Failed to load game.html inside Studio.','error'));
+    this._testFrame=frame;
+    viewport.appendChild(frame);
+    frame.src=url.toString();
     this._testPreviewKey=previewKey;
     const btn=document.getElementById('play-btn');
     btn.textContent='Stop';btn.classList.remove('play');btn.classList.add('stop');
-    this.log('Play started: real game.html + game.js ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts)','success');
+    this.log('Play started inside Studio: game.html + game.js ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts). Shift+F5 to stop.','success');
     // Optional: if a test server is already running, send it the server scripts.
     // A missing server must NEVER prevent the client test from opening.
     syncServerScripts(false,slug).then(ok=>{
@@ -2424,10 +2429,10 @@ const Studio={
   },
 
   stopGameTest(){
-    const win=this._testWindow;
-    this._testWindow=null;
-    if(win && !win.closed){
-      try{win.close();}catch(_){}
+    const frame=this._testFrame;
+    this._testFrame=null;
+    if(frame){
+      try{frame.src='about:blank';frame.remove();}catch(_){}
     }
     if(this._testPreviewKey){
       try{localStorage.removeItem(this._testPreviewKey);}catch(_){}
@@ -2882,7 +2887,7 @@ const Studio={
     document.addEventListener('keydown',e=>{
       const tag=document.activeElement.tagName;
       if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT') return;
-      if(e.key==='F5'){e.preventDefault();this.launchGame();return;}
+      if(e.key==='F5'){e.preventDefault();if(e.shiftKey)this.stopGameTest();else this.launchGame();return;}
       if(e.key==='Escape'&&this.playing){this._stopPlay();return;}
       if(this.playing){
         this._keys[e.code]=true;
@@ -2967,7 +2972,7 @@ const Studio={
     } else {
       this._camMove(dt);this.controls.update();
     }
-    this.renderer.render(this.scene,this.camera);
+    if(!this._testFrame) this.renderer.render(this.scene,this.camera);
   },
 
   _bindUI(){
@@ -3584,7 +3589,7 @@ function openToolGripEditor(tool){
   const gizmo=new TransformControls(camera,renderer.domElement);
   gizmo.attach(grip);
   gizmo.setMode('translate');
-  scene.add(gizmo);
+  scene.add(gizmo.getHelper());
   let gizmoDragging=false;
   gizmo.addEventListener('dragging-changed',e=>{gizmoDragging=e.value;});
   gizmo.addEventListener('objectChange',()=>{
