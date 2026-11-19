@@ -3283,8 +3283,17 @@ class ScriptRuntime {
       }
       return String(v);
     };
-    const print = (...args) => console.log('[script]', ...args.map(fmt));
-    const warn  = (...args) => console.warn('[script]', ...args.map(fmt));
+    const studioOutput = (level, args) => {
+      if (new URLSearchParams(location.search).get('studioTest') !== '1') return;
+      try {
+        if (window.parent !== window) window.parent.postMessage({
+          type: 'markupia:studio-play-log', level,
+          message: args.map(fmt).join(' ')
+        }, location.origin);
+      } catch (_) {}
+    };
+    const print = (...args) => { console.log('[script]', ...args.map(fmt)); studioOutput('info', args); };
+    const warn  = (...args) => { console.warn('[script]', ...args.map(fmt)); studioOutput('warn', args); };
 
     const wait = (secs) => new Promise((resolve, reject) => {
       if (!rt.running) return reject(rt._stopError());

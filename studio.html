@@ -2415,6 +2415,15 @@ const Studio={
     frame.style.cssText='position:absolute;left:0;right:0;top:31px;bottom:0;width:100%;height:calc(100% - 31px);border:0;background:#101014;z-index:65;display:block';
     frame.addEventListener('error',()=>this.log('Failed to load game.html inside Studio.','error'));
     this._testFrame=frame;
+    if (!this._studioPlayLogListener) {
+      this._studioPlayLogListener = event => {
+        if (!this._testFrame || event.source !== this._testFrame.contentWindow || event.origin !== location.origin) return;
+        const data = event.data;
+        if (!data || data.type !== 'markupia:studio-play-log' || typeof data.message !== 'string') return;
+        this.log('[Play] ' + data.message.slice(0, 1500), data.level === 'error' ? 'error' : data.level === 'warn' ? 'warn' : 'script');
+      };
+      window.addEventListener('message', this._studioPlayLogListener);
+    }
     viewport.appendChild(frame);
     frame.src=url.toString();
     this._testPreviewKey=previewKey;
