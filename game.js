@@ -5632,22 +5632,42 @@ class Game {
     if (ch) ch.style.display = (this.firstPerson || this.shiftLock) ? 'block' : 'none';
   }
   _onClick(e) { /* o mouse não é mais capturado ao clicar: botão direito gira a câmera, Shift trava (Roblox) */ }
-  _lockPointer() {
+_lockPointer() {
     if (this.fatalError || this.isTouchDevice) return;
     if (this.escMenu && this.escMenu.isOpen) return;
+
+    if (document.pointerLockElement === this.canvas) return;
+    if (this._pointerLockPending) return;
+
+    this._pointerLockPending = true;
+
     try {
-      const p = this.canvas.requestPointerLock();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch {}
-  }
+        const p = this.canvas.requestPointerLock();
+
+        if (p && typeof p.finally === 'function') {
+            p.catch(() => {}).finally(() => {
+                this._pointerLockPending = false;
+            });
+        } else {
+            this._pointerLockPending = false;
+        }
+    } catch {
+        this._pointerLockPending = false;
+    }
+}
   _requestLock() {
     /* chamado após respawn / fechar menu: só recaptura o mouse se o Shift Lock estiver ligado */
     if (this.shiftLock) this._lockPointer();
   }
-  _onPointerLockChange() {
+_onPointerLockChange() {
+    this._pointerLockPending = false;
     this.input.locked = document.pointerLockElement === this.canvas;
-    if (!this.input.locked) { this.input.mouseDX = 0; this.input.mouseDY = 0; }
-  }
+
+    if (!this.input.locked) {
+        this.input.mouseDX = 0;
+        this.input.mouseDY = 0;
+    }
+}
   _onWheel(e) {
     e.preventDefault();
     if (this.escMenu && this.escMenu.isOpen) return;
