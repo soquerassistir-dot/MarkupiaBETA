@@ -493,6 +493,7 @@
     .profile-badge-icon-wrap,.profile-badge-icon{width:76px;height:76px}
   }
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.create-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.create-studio{display:inline-block;padding:10px 16px;background:linear-gradient(#6dd36d,#4a9948);border:1px solid #35702f;border-radius:4px;color:#fff!important;font-weight:bold}.create-studio.secondary{background:linear-gradient(#4a7ab8,#356198);border-color:#0a2450}.create-entry{background:#fff;border:1px solid #c8c8c8;border-radius:5px;overflow:hidden}.create-entry img{width:100%;height:130px;object-fit:contain;background:#e8f2ff}.create-entry-body{padding:12px}.create-entry-title{font-weight:bold;color:#003366}.create-entry-meta{font-size:11px;color:#666;margin:5px 0 10px}.create-entry button{padding:7px 12px;border:1px solid #356198;border-radius:4px;background:#eef3fa;color:#1a4a9c;cursor:pointer}
 </style>
 </head>
 <body>
@@ -643,6 +644,7 @@
           <li><button data-nav="friends">Friends <span class="badge" id="nav-req-badge" style="display:none">0</span></button></li>
           <li><button data-nav="profile">Profile</button></li>
           <li><button data-nav="avatar">Avatar Editor</button></li>
+          <li><button data-nav="create">Create</button></li>
         </ul>
       </div>
       <div class="sidebar-section">
@@ -812,6 +814,17 @@
                 <div class="profile-badges-empty">Loading badges...</div>
               </div>
             </section>
+          </div>
+        </section>
+      </div>
+
+      <div class="page" id="page-create">
+        <section class="panel">
+          <div class="panel-title">My Creations <span class="panel-count" id="create-count">0 creations</span></div>
+          <div class="panel-body">
+            <div class="create-actions"><a class="create-studio" href="/studio.html">Open Markupia Studio</a><a class="create-studio secondary" href="/acessoryeditor.html">Accessory Editor</a></div>
+            <div class="catalog-tabs" id="create-tabs"><button class="catalog-tab active" data-create-tab="games">Places</button><button class="catalog-tab" data-create-tab="items">Catalog Items</button></div>
+            <div id="create-games" class="game-grid"></div><div id="create-items" class="item-grid" style="display:none"></div>
           </div>
         </section>
       </div>

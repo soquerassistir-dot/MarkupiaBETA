@@ -474,10 +474,26 @@ async function mountAvatar3D(container, colors, opts={}) {
   if (opts.interactive) canvas.style.cursor = 'grab';
   container.appendChild(canvas);
 
+  // Prevent WebView2/Chromium from discarding arbitrary WebGL contexts.
+  const MAX_AVATAR_CONTEXTS = 6;
+  while (state.avatarViewers.size >= MAX_AVATAR_CONTEXTS) {
+    const [oldElement, oldViewer] = state.avatarViewers.entries().next().value;
+    try { oldViewer.dispose(); } catch (e) { console.warn('[Markupia] Avatar cleanup:', e); }
+    state.avatarViewers.delete(oldElement);
+    if (oldElement?.isConnected) {
+      oldElement.style.backgroundColor = oldElement.style.backgroundColor || '#a7d9ef';
+      oldElement.dataset.viewerSuspended = 'true';
+    }
+  }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  let contextLost = false;
+  const onContextLost = e => { e.preventDefault(); contextLost = true; };
+  const onContextRestored = () => { contextLost = false; renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); resize(); };
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
   camera.position.set(0, 0.4, 12);
@@ -727,7 +743,7 @@ async function mountAvatar3D(container, colors, opts={}) {
     if (opts.autoRotate && !dragging) targetRotY += 0.006;
     rotY += (targetRotY - rotY) * 0.18;
     group.rotation.y = rotY;
-    renderer.render(scene, camera);
+    if (!contextLost) renderer.render(scene, camera);
   };
   tick();
 
@@ -736,6 +752,8 @@ async function mountAvatar3D(container, colors, opts={}) {
       alive = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -1552,23 +1570,26 @@ async function onLoggedIn(user){
     $('loading-screen').classList.add('hidden');
     if (!user.legacy_linked && !window.__markupiaProfileRecoveryRunning) {
       const initialName = user.user_metadata?.username || user.user_metadata?.name || '';
-      const chosenName = window.prompt('Sua conta Neon existe, mas ainda nao tem perfil Markupia. Para criar um perfil NOVO, escolha um username (3-20 letras, numeros ou _). Se voce tinha uma conta antiga do Supabase, cancele e solicite a migracao do perfil antigo.', initialName);
-      if (chosenName !== null) {
-        if (!/^[A-Za-z0-9_]{3,20}$/.test(chosenName)) {
-          showToast('Username invalido. Use 3-20 letras, numeros ou _.', 'error');
-          return;
-        }
-        window.__markupiaProfileRecoveryRunning = true;
-        try {
-          const result = await sb.rpc('markupia_complete_signup', { p_username: chosenName, p_birthdate: null });
-          if (result.error) throw result.error;
-          const refreshed = await sb.auth.getSession();
-          if (!refreshed.data?.session?.user?.legacy_linked) throw new Error('Perfil criado, mas sessao nao atualizada. Recarregue a pagina.');
-          await onLoggedIn(refreshed.data.session.user);
-        } catch (recoveryError) {
-          showToast('Nao foi possivel concluir o perfil: ' + (recoveryError?.message || recoveryError), 'error');
-        } finally { window.__markupiaProfileRecoveryRunning = false; }
+      // Never invent a username or replace an existing/legacy profile.
+      // The server RPC must enforce ownership and refuse overwriting existing profiles.
+      const chosenName = String(user.user_metadata?.username || '').trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(chosenName)) {
+        console.warn('[Markupia] Missing profile without a verified signup username. Manual migration required.');
+        showToast('Account profile needs recovery. Contact support; your existing account was not changed.', 'error');
+        return;
       }
+      window.__markupiaProfileRecoveryRunning = true;
+      try {
+        const result = await sb.rpc('markupia_complete_signup', { p_username: chosenName, p_birthdate: null });
+        if (result.error) throw result.error;
+        const refreshed = await sb.auth.getSession();
+        const refreshedUser = refreshed.data?.session?.user;
+        if (!refreshedUser) throw new Error('Please sign in again to finish profile setup.');
+        await onLoggedIn(refreshedUser);
+      } catch (recoveryError) {
+        console.error('[Markupia] Profile completion failed:', recoveryError);
+        showToast('Could not complete your profile automatically. Contact support if this was an older account.', 'error');
+      } finally { window.__markupiaProfileRecoveryRunning = false; }
       return;
     }
     showToast('Neon account has no linked profile. Contact the administrator.','error');
@@ -1688,6 +1709,48 @@ async function updateHeaderUI(){
   await mountAvatar3D($('header-avatar'),state.profile.avatar_colors,{autoRotate:true, equipped: state.equipped});
 }
 
+let createActiveTab = 'games';
+async function renderCreatePage(){
+  const gamesGrid = $('create-games'), itemsGrid = $('create-items');
+  if (!gamesGrid || !itemsGrid || !state.user) return;
+  const me = state.user.id;
+  const games = (state.gamesCache || []).filter(g => g.author_id === me);
+  const gameResult = await sb.from('games').select('*').eq('author_id', me);
+  const mineGames = gameResult.error ? games : (gameResult.data || []);
+  const itemResult = await sb.from('custom_accessories').select('*').eq('user_id', me);
+  const mineItems = itemResult.error ? (state.allStoreItems || []).filter(i=>i.user_id===me) : (itemResult.data || []);
+  if (gameResult.error) console.warn('[Create] Games:', gameResult.error);
+  if (itemResult.error) console.warn('[Create] Items:', itemResult.error);
+  $('create-count').textContent = `${mineGames.length} places · ${mineItems.length} items`;
+  gamesGrid.replaceChildren(); itemsGrid.replaceChildren();
+  for (const game of mineGames) {
+    const card = document.createElement('div'); card.className='create-entry';
+    const body = document.createElement('div'); body.className='create-entry-body';
+    const title = document.createElement('div'); title.className='create-entry-title'; title.textContent=game.name || 'Untitled Place';
+    const meta = document.createElement('div'); meta.className='create-entry-meta'; meta.textContent=game.is_public===false?'Private':'Public';
+    const open=document.createElement('button');open.textContent='View Place';open.onclick=()=>{const known=(state.gamesCache||[]).find(g=>g.id===game.id);if(known){state.currentGameDetail=known;navigate('gamedetail');}else{navigate('games');}};
+    body.append(title,meta,open);card.append(body);gamesGrid.append(card);
+  }
+  for (const item of mineItems) {
+    const card=document.createElement('div');card.className='create-entry';
+    if (item.thumbnail_url || item.image_url) {const img=document.createElement('img');img.src=item.thumbnail_url || item.image_url;img.loading='lazy';img.alt='';card.append(img);}
+    const body=document.createElement('div');body.className='create-entry-body';
+    const title=document.createElement('div');title.className='create-entry-title';title.textContent=item.name || 'Untitled Item';
+    const meta=document.createElement('div');meta.className='create-entry-meta';meta.textContent=item.is_published?'Published':'Private';
+    body.append(title,meta);card.append(body);itemsGrid.append(card);
+  }
+  if (!mineGames.length) gamesGrid.innerHTML='<div class="empty-note">No places created yet. Open Studio to get started.</div>';
+  if (!mineItems.length) itemsGrid.innerHTML='<div class="empty-note">No catalog items created yet.</div>';
+  setCreateTab(createActiveTab);
+}
+function setCreateTab(tab){
+  createActiveTab=tab==='items'?'items':'games';
+  if($('create-games'))$('create-games').style.display=createActiveTab==='games'?'grid':'none';
+  if($('create-items'))$('create-items').style.display=createActiveTab==='items'?'grid':'none';
+  $$('#create-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.createTab===createActiveTab));
+}
+$$('#create-tabs button').forEach(b=>b.addEventListener('click',()=>setCreateTab(b.dataset.createTab)));
+
 function navigate(page){
   state.currentPage=page;
   $$('.page').forEach(p=>p.classList.remove('active'));
@@ -1696,6 +1759,7 @@ function navigate(page){
   $$('.header-nav button').forEach(b=>b.classList.toggle('active',b.dataset.nav===page));
   $('sidebar').classList.remove('open');$('overlay-backdrop').classList.remove('show');
   if(page==='home')renderHome();
+  if(page==='create')renderCreatePage();
   if(page==='profile')renderProfilePage();
   if(page==='avatar')renderAvatarEditor();
   if(page==='friends')renderFriendsPage();
