@@ -1736,7 +1736,7 @@ function __makeProceduralStudTexture() {
 }
 
 (function preloadStud() {
-  const candidates = ['stud.png', 'Stud.png', 'STUD.png', '/stud.png'];
+   const candidates = ['/images/stud.png'];
   let idx = 0;
 
   function finish(tex) {
