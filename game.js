@@ -1736,7 +1736,7 @@ function __makeProceduralStudTexture() {
 }
 
 (function preloadStud() {
-   const candidates = ['/images/stud.png'];
+  const candidates = ['/images/stud.png'];
   let idx = 0;
 
   function finish(tex) {
@@ -4801,6 +4801,7 @@ class EscMenu {
   }
 
   async _mountMini(container, colors) {
+    if (this._miniCleanup) this._miniCleanup();
     const THREE = await import('three');
     container.innerHTML = '';
     const canvas = document.createElement('canvas');
@@ -4843,8 +4844,30 @@ class EscMenu {
     };
     setTimeout(resize, 30);
 
-    let t = 0;
-    const tick = () => { requestAnimationFrame(tick); t += 0.02; g.rotation.y = t; renderer.render(scene, camera); };
+    let t = 0, frame = 0, alive = true;
+    const cleanup = () => {
+      if (!alive) return;
+      alive = false;
+      cancelAnimationFrame(frame);
+      g.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry?.dispose();
+        for (const mat of (Array.isArray(o.material) ? o.material : [o.material])) mat?.dispose();
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      if (this._miniCleanup === cleanup) this._miniCleanup = null;
+    };
+    this._miniCleanup = cleanup;
+    const tick = () => {
+      if (!alive) return;
+      if (!container.isConnected) { cleanup(); return; }
+      frame = requestAnimationFrame(tick);
+      if (document.hidden || !container.getClientRects().length) return;
+      t += 0.02;
+      g.rotation.y = t;
+      renderer.render(scene, camera);
+    };
     tick();
   }
 }
@@ -5632,42 +5655,22 @@ class Game {
     if (ch) ch.style.display = (this.firstPerson || this.shiftLock) ? 'block' : 'none';
   }
   _onClick(e) { /* o mouse não é mais capturado ao clicar: botão direito gira a câmera, Shift trava (Roblox) */ }
-_lockPointer() {
+  _lockPointer() {
     if (this.fatalError || this.isTouchDevice) return;
     if (this.escMenu && this.escMenu.isOpen) return;
-
-    if (document.pointerLockElement === this.canvas) return;
-    if (this._pointerLockPending) return;
-
-    this._pointerLockPending = true;
-
     try {
-        const p = this.canvas.requestPointerLock();
-
-        if (p && typeof p.finally === 'function') {
-            p.catch(() => {}).finally(() => {
-                this._pointerLockPending = false;
-            });
-        } else {
-            this._pointerLockPending = false;
-        }
-    } catch {
-        this._pointerLockPending = false;
-    }
-}
+      const p = this.canvas.requestPointerLock();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {}
+  }
   _requestLock() {
     /* chamado após respawn / fechar menu: só recaptura o mouse se o Shift Lock estiver ligado */
     if (this.shiftLock) this._lockPointer();
   }
-_onPointerLockChange() {
-    this._pointerLockPending = false;
+  _onPointerLockChange() {
     this.input.locked = document.pointerLockElement === this.canvas;
-
-    if (!this.input.locked) {
-        this.input.mouseDX = 0;
-        this.input.mouseDY = 0;
-    }
-}
+    if (!this.input.locked) { this.input.mouseDX = 0; this.input.mouseDY = 0; }
+  }
   _onWheel(e) {
     e.preventDefault();
     if (this.escMenu && this.escMenu.isOpen) return;

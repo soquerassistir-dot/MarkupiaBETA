@@ -460,11 +460,14 @@ function migrateEquipped(raw) {
 
 async function mountAvatar3D(container, colors, opts={}) {
   if (!container) return null;
+  const generation = (container._markupiaViewerGeneration || 0) + 1;
+  container._markupiaViewerGeneration = generation;
   const prev = state.avatarViewers.get(container);
   if (prev) { try { prev.dispose(); } catch(e){} state.avatarViewers.delete(container); }
   const THREE = await import('three');
   const GLTFLoader = (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader;
 
+  if (container._markupiaViewerGeneration !== generation || !container.isConnected) return null;
   container.innerHTML = '';
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'width:100%;height:100%;display:block';
@@ -683,6 +686,12 @@ async function mountAvatar3D(container, colors, opts={}) {
     }
   }
 
+  if (container._markupiaViewerGeneration !== generation || !container.isConnected) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    canvas.remove();
+    return null;
+  }
   group.position.y = -2.625;
   scene.add(group);
 
@@ -708,7 +717,13 @@ async function mountAvatar3D(container, colors, opts={}) {
   let alive = true, raf = 0;
   const tick = () => {
     if (!alive) return;
+    if (!container.isConnected || container._markupiaViewerGeneration !== generation) {
+      inst.dispose();
+      if (state.avatarViewers.get(container) === inst) state.avatarViewers.delete(container);
+      return;
+    }
     raf = requestAnimationFrame(tick);
+    if (document.hidden || !container.getClientRects().length) return;
     if (opts.autoRotate && !dragging) targetRotY += 0.006;
     rotY += (targetRotY - rotY) * 0.18;
     group.rotation.y = rotY;
@@ -727,13 +742,44 @@ async function mountAvatar3D(container, colors, opts={}) {
       try { renderer.forceContextLoss(); } catch (e) {}
       renderer.dispose();
       geoLeg.dispose(); geoArm.dispose(); geoTorso.dispose(); geoHead.dispose();
+      const materials = new Set();
+      const textures = new Set();
+      group.traverse(obj => {
+        if (!obj.isMesh) return;
+        for (const mat of (Array.isArray(obj.material) ? obj.material : [obj.material])) {
+          if (!mat || materials.has(mat)) continue;
+          materials.add(mat);
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+            if (mat[key]) textures.add(mat[key]);
+          }
+          mat.dispose();
+        }
+      });
+      for (const tex of textures) tex.dispose();
       if (faceTex) faceTex.dispose();
+      if (state.avatarViewers.get(container) === inst) state.avatarViewers.delete(container);
       try { canvas.remove(); } catch (e) {}
     }
   };
   state.avatarViewers.set(container, inst);
   return inst;
 }
+
+const _avatarViewerSweep = setInterval(() => {
+  for (const [element, viewer] of state.avatarViewers) {
+    if (!element.isConnected) {
+      try { viewer.dispose(); } catch (e) {}
+      state.avatarViewers.delete(element);
+    }
+  }
+}, 5000);
+window.addEventListener('pagehide', () => {
+  clearInterval(_avatarViewerSweep);
+  for (const viewer of state.avatarViewers.values()) {
+    try { viewer.dispose(); } catch (e) {}
+  }
+  state.avatarViewers.clear();
+});
 
 function refreshAllAvatars(){
   if (!state.profile) return;
@@ -1192,18 +1238,27 @@ async function mountItemThumb(container, item) {
   setTimeout(resize, 30);
   const ro = new ResizeObserver(resize);
   ro.observe(container);
-  let alive = true, t = 0;
+  let alive = true, t = 0, thumbRaf = 0;
   const tick = () => {
     if (!alive) return;
-    requestAnimationFrame(tick);
+    if (!container.isConnected) { cleanup(); return; }
+    thumbRaf = requestAnimationFrame(tick);
+    if (document.hidden || !container.getClientRects().length) return;
     t += 0.015;
     group.rotation.y = t;
     renderer.render(scene, camera);
   };
   tick();
   const cleanup = () => {
+    if (!alive) return;
     alive = false;
+    cancelAnimationFrame(thumbRaf);
     ro.disconnect();
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose();
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material])) m?.dispose();
+    });
     try { renderer.forceContextLoss(); } catch (e) {}
     renderer.dispose();
   };
@@ -1570,7 +1625,7 @@ async function onLoggedIn(user){
   setTimeout(() => handleDailyOnLogin(), 400);
   } catch (error) {
     console.error('[Markupia] Falha na inicializacao da conta:', error);
-    showToast('Failed to load account: ' + (error?.message || error), 'error');
+    showToast('Falha ao carregar a conta: ' + (error?.message || error), 'error');
   } finally {
     $('loading-screen')?.classList.add('hidden');
   }
@@ -1695,7 +1750,7 @@ async function loadGameCards(){
   let games=[];
   const{data,error}=await sb.from('games').select('*').order('created_at');
   if (error) {
-    console.error('[Markupia] Failed to load games from Neon:', error.code || '', error.message || error);
+    console.error('[Markupia] Falha ao carregar games do Neon:', error.code || '', error.message || error);
     const warning = '<div class="empty-note">Games could not be loaded. See the browser console for the Neon error.</div>';
     const homeGrid = $('home-game-grid'), gamesGrid = $('games-grid');
     if (homeGrid) homeGrid.innerHTML = warning;
