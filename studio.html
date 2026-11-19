@@ -2382,58 +2382,62 @@ const Studio={
 
   
   async launchGame(){
+    if(this._testWindow && !this._testWindow.closed){
+      this.stopGameTest();
+      return;
+    }
     const stamp=Date.now();
     const rand=Math.random().toString(36).slice(2,8);
     const previewKey='markupia_preview_'+stamp+'_'+rand;
     const slug='preview-'+stamp+'-'+rand;
-    const previewTab=window.open('about:blank','_blank');
-    if(!(await syncServerScripts(true,slug))){if(previewTab)previewTab.close();return;}
-
     const payload={
-      parts:collectWorkspaceParts(),
-      gui:collectGui(),
-      scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()
+      parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),
+      remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()
     };
-
     try{
       localStorage.setItem(previewKey,JSON.stringify({
-        name:__currentGameSlug||('Preview '+new Date().toLocaleTimeString()),
-        data:payload,
-        created_at:stamp
+        name:__currentGameSlug||('Studio Test '+new Date().toLocaleTimeString()),
+        data:payload,created_at:stamp
       }));
     }catch(e){
-      cloudToast('Storage failed: '+e.message,'#c0392b');
-      return;
+      this.log('Cannot start Play: '+e.message,'error');return;
     }
-
-    try{
-      for(let i=0;i<localStorage.length;i++){
-        const k=localStorage.key(i);
-        if(k&&k.startsWith('markupia_preview_')){
-          try{
-            const v=JSON.parse(localStorage.getItem(k)||'{}');
-            if(stamp-(v.created_at||0)>3600000) localStorage.removeItem(k);
-          }catch(_){}
-        }
-      }
-    }catch(_){}
-
     const url=new URL('game.html',window.location.href);
     url.searchParams.set('game',slug);
     url.searchParams.set('preview',previewKey);
-
-    const win=previewTab || window.open(url.toString(),'_blank');
-    if(previewTab)previewTab.location.href=url.toString();
+    url.searchParams.set('studioTest','1');
+    const win=window.open(url.toString(),'markupia-studio-test');
     if(!win){
-      cloudToast('Popup blocked — allow popups for this site','#c0392b');
-      return;
+      this.log('Play popup blocked. Allow popups for Markupia.','error');
+      localStorage.removeItem(previewKey);return;
     }
-
-    this.log('Launched game preview in new tab ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts)','success');
-    cloudToast('Game preview launched');
+    this._testWindow=win;
+    this._testPreviewKey=previewKey;
+    const btn=document.getElementById('play-btn');
+    btn.textContent='Stop';btn.classList.remove('play');btn.classList.add('stop');
+    this.log('Play started: real game.html + game.js ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts)','success');
+    // Optional: if a test server is already running, send it the server scripts.
+    // A missing server must NEVER prevent the client test from opening.
+    syncServerScripts(false,slug).then(ok=>{
+      if(!ok)this.log('Client test active. Server Scripts require a running local test server.','action');
+    });
   },
 
-  
+  stopGameTest(){
+    const win=this._testWindow;
+    this._testWindow=null;
+    if(win && !win.closed){
+      try{win.close();}catch(_){}
+    }
+    if(this._testPreviewKey){
+      try{localStorage.removeItem(this._testPreviewKey);}catch(_){}
+      this._testPreviewKey=null;
+    }
+    const btn=document.getElementById('play-btn');
+    if(btn){btn.textContent='Play';btn.classList.remove('stop');btn.classList.add('play');}
+    this.log('Play stopped — Studio project unchanged','success');
+  },
+
   _startPlay(){
     this.playing=true;
     this._playGeneration=(this._playGeneration||0)+1;
@@ -3002,6 +3006,7 @@ const Studio={
       this.openScript(s);
     });
     document.getElementById('play-btn').addEventListener('click',()=>this.launchGame());
+    window.addEventListener('focus',()=>{if(this._testWindow?.closed)this.stopGameTest();});
     document.getElementById('exp-add').addEventListener('click',e=>{if(!this.playing) this._showInsertMenu(e.clientX,e.clientY,this.selection.length===1?this.selection[0]:this.tree.workspace);});
     document.getElementById('exp-del').addEventListener('click',()=>{if(!this.playing) this.deleteSelection();});
     document.querySelector('.btab[data-tab="output"]').addEventListener('click',()=>this._showBottom('output'));
@@ -3280,7 +3285,7 @@ async function syncServerScripts(interactive=false,room=null){
     Studio.log('Server synchronized: '+result.scripts+' scripts, '+result.remotes+' remotes ('+result.room+')','success');
     return true;
   }catch(e){
-    Studio.log('Server sync failed: '+e.message,'error');
+    if(interactive)Studio.log('Server sync failed: '+e.message,'error');
     if(interactive)alert('Server sync failed: '+e.message+'\nOpen Studio at http://localhost:8000/studio.html and run python server.py.');
     return false;
   }

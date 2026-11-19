@@ -1898,6 +1898,27 @@ function computeRotatedAABB(sx, sy, sz, rx, ry, rz) {
   };
 }
 
+/* Shared master volume for every Three.js sound in this game. */
+const MARKUPIA_MASTER_VOLUME_KEY = 'markupia.masterVolume';
+const markupiaAudioListeners = new Set();
+function markupiaGetMasterVolume() {
+  try {
+    const stored = localStorage.getItem(MARKUPIA_MASTER_VOLUME_KEY);
+    if (stored !== null) {
+      const value = Number(stored);
+      if (Number.isFinite(value)) return Math.max(0, Math.min(1, value));
+    }
+  } catch (_) {}
+  return 0.8;
+}
+function markupiaSetMasterVolume(value) {
+  const level = Math.max(0, Math.min(1, Number(value) || 0));
+  try { localStorage.setItem(MARKUPIA_MASTER_VOLUME_KEY, String(level)); } catch (_) {}
+  for (const listener of markupiaAudioListeners) {
+    try { listener.setMasterVolume(level); } catch (_) {}
+  }
+}
+
 /* ============================================================
    GENERATORS
    ============================================================ */
@@ -2167,6 +2188,8 @@ const GENERATORS = {
     if (Array.isArray(data.sounds) && data.sounds.length) {
       try {
         const listener = new THREE.AudioListener();
+        listener.setMasterVolume(markupiaGetMasterVolume());
+        markupiaAudioListeners.add(listener);
         scene.add(listener);
 
         data.sounds.forEach((sd) => {
@@ -4678,8 +4701,11 @@ class EscMenu {
     inv.addEventListener('change', () => { this.game.settings.invertY = inv.checked; });
 
     const vol = document.getElementById('set-vol');
+    vol.value = String(Math.round(markupiaGetMasterVolume() * 100));
+    document.getElementById('set-vol-val').textContent = vol.value;
     vol.addEventListener('input', () => {
       document.getElementById('set-vol-val').textContent = vol.value;
+      markupiaSetMasterVolume(Number(vol.value) / 100);
     });
 
     const fps = document.getElementById('set-fps');
