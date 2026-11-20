@@ -3810,37 +3810,24 @@ class ScriptRuntime {
           THREE.MathUtils.degToRad(+v.y || 0),
           THREE.MathUtils.degToRad(+v.z || 0)
         );
+        const physicsBox = mesh.userData.__physicsBox;
+        if (physicsBox) {
+          const params = mesh.geometry?.parameters || {};
+          const sx = (params.width ?? (params.radius ? params.radius * 2 : 1)) * Math.abs(mesh.scale.x);
+          const sy = (params.height ?? 1) * Math.abs(mesh.scale.y);
+          const sz = (params.depth ?? (params.radius ? params.radius * 2 : 1)) * Math.abs(mesh.scale.z);
+          const bounds = computeRotatedAABB(
+            sx, sy, sz,
+            THREE.MathUtils.radToDeg(mesh.rotation.x),
+            THREE.MathUtils.radToDeg(mesh.rotation.y),
+            THREE.MathUtils.radToDeg(mesh.rotation.z)
+          );
+          physicsBox.min.set(mesh.position.x - bounds.sx / 2, mesh.position.y - bounds.sy / 2, mesh.position.z - bounds.sz / 2);
+          physicsBox.max.set(mesh.position.x + bounds.sx / 2, mesh.position.y + bounds.sy / 2, mesh.position.z + bounds.sz / 2);
+          mesh.userData.__physicsWorld?.refreshBoxes();
+        }
         this._queuePartSync(mesh); notify('Rotation');
       }
-       
-const box = mesh.userData.__physicsBox;
-
-if (box) {
-    const size = mesh.geometry.parameters;
-
-    const rotated = computeRotatedAABB(
-        size.width,
-        size.height,
-        size.depth,
-        THREE.MathUtils.radToDeg(mesh.rotation.x),
-        THREE.MathUtils.radToDeg(mesh.rotation.y),
-        THREE.MathUtils.radToDeg(mesh.rotation.z)
-    );
-
-    box.min.set(
-        mesh.position.x - rotated.sx / 2,
-        mesh.position.y - rotated.sy / 2,
-        mesh.position.z - rotated.sz / 2
-    );
-
-    box.max.set(
-        mesh.position.x + rotated.sx / 2,
-        mesh.position.y + rotated.sy / 2,
-        mesh.position.z + rotated.sz / 2
-    );
-
-    mesh.userData.__physicsWorld?.refreshBoxes();
-}
     });
     Object.defineProperty(wrap, 'Color', {
       get: () => '#' + mesh.material.color.getHexString(),
