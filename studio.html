@@ -913,6 +913,8 @@ class AssetInstance extends Instance{
       if(this._audio)this._audio.volume=Math.max(0,Math.min(1,+this.props.Volume||0));
     }else if(this.className==='MeshPart'){
       if(this._model){this._model.parent?.remove(this._model);this._model=null;}
+      const host=this.parent instanceof Part?this.parent:null;
+      if(host)host._syncMeshAssetVisibility();
       if(!this.props.URL)return;
       const source=this.props.URL;
       import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().loadAsync(source)).then(g=>{
@@ -921,10 +923,11 @@ class AssetInstance extends Instance{
         this._model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.instance=this.parent instanceof Part?this.parent:null;}});
         const parent=this.parent instanceof Part?this.parent.mesh:Studio.scene;
         parent?.add(this._model);
+        if(this.parent instanceof Part)this.parent._syncMeshAssetVisibility();
       }).catch(e=>Studio.log('GLB load failed: '+e.message,'error'));
     }
   }
-  destroy(){if(this.className==='Decal'&&this.parent instanceof Part){const p=this.parent;super.destroy();p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();return;}if(this._audio)this._audio.pause();if(this._model)this._model.parent?.remove(this._model);super.destroy();}
+  destroy(){if(this.className==='Decal'&&this.parent instanceof Part){const p=this.parent;super.destroy();p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();return;}if(this._audio)this._audio.pause();if(this._model)this._model.parent?.remove(this._model);const host=this.parent instanceof Part?this.parent:null;super.destroy();if(host)host._syncMeshAssetVisibility();}
 }
 
 class Part extends Instance{
@@ -966,6 +969,22 @@ class Part extends Instance{
       THREE.MathUtils.degToRad(this.localRot.y),
       THREE.MathUtils.degToRad(this.localRot.z));
     this._rebuildDecals();
+  }
+  _syncMeshAssetVisibility(){
+    if(!this.mesh)return;
+    const replacement=this.children.some(a=>a instanceof AssetInstance&&a.className==='MeshPart'&&a._model);
+    const mats=Array.isArray(this.mesh.material)?this.mesh.material:[this.mesh.material];
+    for(const mat of mats){
+      if(!mat)continue;
+      if(replacement){
+        if(!mat.userData)mat.userData={};
+        if(!mat.userData.markupiaOriginal)mat.userData.markupiaOriginal={transparent:mat.transparent,opacity:mat.opacity,depthWrite:mat.depthWrite};
+        mat.transparent=true;mat.opacity=0;mat.depthWrite=false;
+      }else if(mat.userData?.markupiaOriginal){
+        Object.assign(mat,mat.userData.markupiaOriginal);delete mat.userData.markupiaOriginal;
+      }
+      mat.needsUpdate=true;
+    }
   }
   _rebuildDecals(){
     if(this._decalMeshes&&this.mesh){
@@ -2004,7 +2023,7 @@ const Studio={
         inst._notifyWelds();
       }
     });
-    this.scene.add(this.gizmo);
+    this.scene.add(this.gizmo.getHelper());
   },
 
   // Find Explorer nodes by their stable instance ID, including collapsed branches.
@@ -3015,7 +3034,8 @@ const Studio={
     const sel=this.selection;
     const badge=document.getElementById('hud-gizmo');
     if(sel.length!==1){this.gizmo.detach();badge.textContent='OFF';badge.style.background='#888';return;}
-    const inst=sel[0];
+    const selected=sel[0];
+    const inst=selected instanceof AssetInstance&&selected.parent instanceof Part?selected.parent:selected;
     const mode=this.currentTool==='select'?'translate':this.currentTool;
     if(inst instanceof Part&&inst.mesh){
       this.gizmo.attach(inst.mesh);this.gizmo.setMode(mode);this.gizmo.visible=true;
@@ -4076,7 +4096,7 @@ function setupAssetURLImporter(){
    let parent=Studio.selection?.find(o=>o instanceof Part);
    if(!parent){parent=new Part('Part',Studio.tree.workspace);parent.name=kind+'Holder';parent.setPosition(0,5,0);}
    const node=new AssetInstance(kind,parent);node.props.URL=link;node.name=kind;
-   node.apply();Studio.selection=[node];Studio.refreshExplorer();Studio.refreshProps();
+   node.apply();Studio.selection=[node];Studio.refreshExplorer();Studio.refreshProps();Studio._attachGizmo();
    report(kind+' created in Explorer. Edit URL'+(kind==='Decal'?' and Face':kind==='Sound'?' and Volume':'')+' in Properties.');
   }catch(e){report(e.message,true)}
  };

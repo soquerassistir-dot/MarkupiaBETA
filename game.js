@@ -2133,6 +2133,21 @@ const GENERATORS = {
       mesh.receiveShadow = true;
       scene.add(mesh);
 
+      // A MeshPart replaces the visual geometry of its host Part.
+      // Keep the host dimensions for selection and physics, but do not draw its box.
+      const meshAsset = Array.isArray(p.assets) ? p.assets.find(a => a.kind === 'MeshPart' && typeof a.url === 'string' && a.url.trim()) : null;
+      if (meshAsset) {
+        mesh.visible = false;
+        loadGLTFCloned(meshAsset.url.trim()).then(model => {
+          if (!model) { mesh.visible = true; return; }
+          model.position.copy(mesh.position);
+          model.quaternion.copy(mesh.quaternion);
+          model.scale.set(p.sx || 1, p.sy || 1, p.sz || 1);
+          model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          scene.add(model);
+        }).catch(err => { console.warn('[game] MeshPart GLB failed', err); mesh.visible = true; });
+      }
+
       if (p.anchored !== false) {
         const aabb = computeRotatedAABB(
           p.sx, p.sy, p.sz,
