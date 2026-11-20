@@ -5421,6 +5421,8 @@ class Game {
     this._setupSky();
     this._buildWorldFromData();
     this._worldParts = this.scene.userData.__markupiaWorldParts || [];
+    // Simulate authored unanchored parts locally when no authoritative server is connected.
+    this._setupPreviewPhysics();
     this._setupPlayer();
     this._runScripts();
     this._mountPublishedGui();
@@ -5635,6 +5637,117 @@ class Game {
       console.warn('Generator error:', e);
       try { GENERATORS.empty(this.scene, this.physics); } catch (_) {}
     }
+  }
+
+  _setupPreviewPhysics() {
+    this._previewBodies = [];
+    this._previewStaticPhysics = null;
+    // Local fallback for any game until an authoritative multiplayer server connects.
+    this._previewPhysicsActive = true;
+    if (!this._previewPhysicsActive) return;
+
+    const authored = Array.isArray(this.gameRow?.data?.parts) ? this.gameRow.data.parts : [];
+    const worldMeshes = this.scene.userData.__markupiaWorldParts || [];
+    const dynamicBoxes = new Set();
+    for (let i = 0; i < authored.length; i++) {
+      const part = authored[i];
+      const mesh = worldMeshes[i];
+      if (!mesh || !part || part.anchored !== false) continue;
+      const sx = Math.max(.05, Math.abs(Number(part.sx) || 1));
+      const sy = Math.max(.05, Math.abs(Number(part.sy) || 1));
+      const sz = Math.max(.05, Math.abs(Number(part.sz) || 1));
+      const bounds = computeRotatedAABB(sx, sy, sz, Number(part.rx) || 0, Number(part.ry) || 0, Number(part.rz) || 0);
+      const body = {
+        pos: new THREE.Vector3(mesh.position.x, mesh.position.y - bounds.sy / 2, mesh.position.z),
+        vel: new THREE.Vector3(0, 0, 0),
+        hx: bounds.sx / 2, hz: bounds.sz / 2, height: bounds.sy,
+        grounded: false, stepHeight: 0, stepSmooth: 0,
+        hitWall: false, hitCeiling: false
+      };
+      const collider = mesh.userData.__physicsBox || null;
+      if (collider) dynamicBoxes.add(collider);
+      this._previewBodies.push({mesh, body, collider, canCollide: part.canCollide !== false, previousBottom: body.pos.y});
+    }
+    if (!this._previewBodies.length) return;
+    // A dedicated static world avoids self-collision while each body moves.
+    this._previewStaticPhysics = new PhysicsWorld();
+    this._previewStaticPhysics.boxes = this.physics.boxes.filter(box => !dynamicBoxes.has(box));
+    this._previewStaticPhysics.refreshBoxes();
+    console.info('[Markupia Preview Physics] active with', this._previewBodies.length, 'unanchored Parts');
+  }
+
+  _updatePreviewPhysics(dt) {
+    if (!this._previewPhysicsActive || !this._previewBodies?.length) return;
+    // Never run a second physics simulation on top of the authoritative server.
+    if (this.network?.connected) return;
+    const staticPhysics = this._previewStaticPhysics;
+    for (const part of this._previewBodies) {
+      const body = part.body;
+      part.previousBottom = body.pos.y;
+      body.vel.y = Math.max(-CONFIG.maxFallSpeed, body.vel.y - CONFIG.gravity * dt);
+      if (part.canCollide) staticPhysics.move(body, body.vel.x * dt, body.vel.y * dt, body.vel.z * dt);
+      else {
+        body.pos.addScaledVector(body.vel, dt);
+        body.grounded = false;
+      }
+      if (body.grounded) {
+        body.vel.x *= Math.pow(.82, dt * 60);
+        body.vel.z *= Math.pow(.82, dt * 60);
+      }
+    }
+
+    // Approximate dynamic/dynamic stacking. This is AABB-only, not a 6-DoF
+    // rigid-body solver; pivoting, torque, hinges and springs remain unsupported.
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < this._previewBodies.length; i++) {
+        const a = this._previewBodies[i];
+        if (!a.canCollide) continue;
+        for (let j = i + 1; j < this._previewBodies.length; j++) {
+          const b = this._previewBodies[j];
+          if (!b.canCollide) continue;
+          const xOverlap = a.body.hx + b.body.hx - Math.abs(a.body.pos.x - b.body.pos.x);
+          const zOverlap = a.body.hz + b.body.hz - Math.abs(a.body.pos.z - b.body.pos.z);
+          const yOverlap = Math.min(a.body.pos.y + a.body.height, b.body.pos.y + b.body.height) - Math.max(a.body.pos.y, b.body.pos.y);
+          if (xOverlap <= 0 || zOverlap <= 0 || yOverlap <= 0) continue;
+          const above = a.body.pos.y >= b.body.pos.y ? a : b;
+          const below = above === a ? b : a;
+          const belowTop = below.body.pos.y + below.body.height;
+          if (above.previousBottom >= belowTop - Math.max(1, Math.abs(above.body.vel.y) * dt * 1.5)) {
+            above.body.pos.y = belowTop;
+            above.body.vel.y = Math.max(0, above.body.vel.y);
+            above.body.grounded = true;
+          } else if (xOverlap < zOverlap) {
+            const dir = Math.sign(a.body.pos.x - b.body.pos.x) || 1;
+            a.body.pos.x += dir * xOverlap / 2;
+            b.body.pos.x -= dir * xOverlap / 2;
+            a.body.vel.x = 0;
+            b.body.vel.x = 0;
+          } else {
+            const dir = Math.sign(a.body.pos.z - b.body.pos.z) || 1;
+            a.body.pos.z += dir * zOverlap / 2;
+            b.body.pos.z -= dir * zOverlap / 2;
+            a.body.vel.z = 0;
+            b.body.vel.z = 0;
+          }
+        }
+      }
+    }
+
+    for (const part of this._previewBodies) {
+      const {mesh, body, collider} = part;
+      mesh.position.set(body.pos.x, body.pos.y + body.height / 2, body.pos.z);
+      if (collider) {
+        collider.min.set(body.pos.x - body.hx, body.pos.y, body.pos.z - body.hz);
+        collider.max.set(body.pos.x + body.hx, body.pos.y + body.height, body.pos.z + body.hz);
+        if (collider._meshOBB) {
+          collider._meshOBB.x = body.pos.x;
+          collider._meshOBB.z = body.pos.z;
+        }
+      }
+    }
+    // Rebuild broadphase after moving the body proxies so player collisions
+    // and raycasts see the new positions during the next physics step.
+    this.physics.refreshBoxes();
   }
 
   _setupPlayer() {
@@ -6273,6 +6386,7 @@ class Game {
     this.accumulator += dt;
     let steps = 0;
     while (this.accumulator >= CONFIG.fixedStep && steps < CONFIG.maxSubSteps) {
+      this._updatePreviewPhysics(CONFIG.fixedStep);
       this._updatePlayer(CONFIG.fixedStep);
       this.accumulator -= CONFIG.fixedStep;
       steps++;
