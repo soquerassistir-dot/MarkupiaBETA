@@ -2561,6 +2561,16 @@ class ScriptRuntime {
       if(mesh.material){mesh.material.opacity=1-Math.max(0,Math.min(1,finite(part.transparency)));mesh.material.transparent=mesh.material.opacity<1;}
       return;
     }
+    // Bind server-owned updates to an existing authored MeshPart/Part by name.
+    const authored=this.game?.scriptRuntime?.workspace?.FindFirstChild?.(part.name,true)
+      || this.workspace?.FindFirstChild?.(part.name,true);
+    if(authored && action==='upsert' && part.position && part.rotation){
+      try{
+        authored.Position={...part.position};
+        authored.Rotation={...part.rotation};
+        return;
+      }catch(e){console.warn('[Markupia] authored world binding:',e);}
+    }
     if(!this._serverWorldParts)this._serverWorldParts=new Map();
     let mesh=this._serverWorldParts.get(part.name);
     if(action==='delete'){
