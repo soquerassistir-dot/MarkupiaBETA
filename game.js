@@ -7,6 +7,7 @@
    ============================================================ */
 
 import * as THREE from 'three';
+import {attachMarkupiaEffects,tickMarkupiaEffects,updatePublishedEffect,applyRemoteMarkupiaEffect} from './markupia-effects.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -2173,6 +2174,7 @@ const GENERATORS = {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
+      mesh.userData.partId = p.id;
       mesh.userData.scriptName = String(p.name || p.Name || 'Part');
       mesh.userData.partKind = String(p.type || p.className || 'Part');
       mesh.userData.__worldPart = true;
@@ -2235,7 +2237,7 @@ const GENERATORS = {
         }).catch(err => { console.warn('[game] MeshPart GLB failed', err); mesh.userData.__markupiaMeshHost = false; for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; } mesh.castShadow = true; });
       }
 
-      if (p.anchored !== false) {
+      if (p.canCollide !== false) {
         const aabb = computeRotatedAABB(
           p.sx, p.sy, p.sz,
           p.rx || 0, p.ry || 0, p.rz || 0
@@ -2294,6 +2296,7 @@ const GENERATORS = {
       }
     }
 
+    attachMarkupiaEffects(THREE,scene,data);
     if (Array.isArray(data.sounds) && data.sounds.length) {
       try {
         const listener = new THREE.AudioListener();
@@ -2576,6 +2579,8 @@ class ScriptRuntime {
     if (authored) {
       if (action === 'delete') {
         authored.visible = false;
+        const box=authored.userData.__physicsBox,world=authored.userData.__physicsWorld;
+        if(box&&world){const i=world.boxes.indexOf(box);if(i>=0)world.boxes.splice(i,1);world.refreshBoxes();delete authored.userData.__physicsBox;}
         return;
       }
       if (action !== 'upsert') return;
@@ -2600,6 +2605,27 @@ class ScriptRuntime {
         Math.max(.05,Math.abs(finite(size.y,base.y)))/base.y,
         Math.max(.05,Math.abs(finite(size.z,base.z)))/base.z
       );
+      // Rebuild the collision proxy for authored Parts / MeshParts after a server transform.
+      // The visual GLB stays attached to its invisible host; collisions never use its material.
+      const physics=this.game.physics;
+      if(physics){
+        let box=authored.userData.__physicsBox;
+        if(part.canCollide===false){
+          if(box){const i=physics.boxes.indexOf(box);if(i>=0)physics.boxes.splice(i,1);delete authored.userData.__physicsBox;physics.refreshBoxes();}
+        }else{
+          const aabb=computeRotatedAABB(
+            Math.max(.05,Math.abs(finite(size.x,1))),Math.max(.05,Math.abs(finite(size.y,1))),Math.max(.05,Math.abs(finite(size.z,1))),
+            finite(rot.x),finite(rot.y),finite(rot.z)
+          );
+          if(!box){box=physics.addBox(authored.position.x,authored.position.y,authored.position.z,aabb.sx,aabb.sy,aabb.sz);authored.userData.__physicsBox=box;authored.userData.__physicsWorld=physics;}
+          else{
+            box.min.set(authored.position.x-aabb.sx/2,authored.position.y-aabb.sy/2,authored.position.z-aabb.sz/2);
+            box.max.set(authored.position.x+aabb.sx/2,authored.position.y+aabb.sy/2,authored.position.z+aabb.sz/2);
+          }
+          if(authored.userData.__markupiaMeshHost||authored.userData.partKind==='MeshPart')box._meshOBB={x:authored.position.x,z:authored.position.z,hx:Math.max(.05,Math.abs(finite(size.x,1)))/2,hz:Math.max(.05,Math.abs(finite(size.z,1)))/2,angle:THREE.MathUtils.degToRad(finite(rot.y))};
+          physics.refreshBoxes();
+        }
+      }
       const mats=Array.isArray(authored.material)?authored.material:[authored.material];
       for(const mat of mats) {
         if(!mat)continue;
@@ -2619,6 +2645,7 @@ class ScriptRuntime {
       return;
     }
     if(!this._serverWorldParts)this._serverWorldParts=new Map();
+    this.game.scene.userData.__markupiaServerWorldParts=this._serverWorldParts;
     let mesh=this._serverWorldParts.get(part.name);
     if(action==='delete'){
       if(mesh){mesh.parent?.remove(mesh);mesh.geometry?.dispose();mesh.material?.dispose();this._serverWorldParts.delete(part.name);this._rebuildServerWorldColliders();}
@@ -2635,7 +2662,7 @@ class ScriptRuntime {
     }
     const vec=(v,def=0,limit=10000)=>['x','y','z'].map(k=>Number.isFinite(Number(v?.[k]))?Math.max(-limit,Math.min(limit,Number(v[k]))):def);
     mesh.position.set(...vec(part.position));
-    mesh.scale.set(...vec(part.size,1,100).map(v=>Math.max(.05,Math.abs(v))));
+    mesh.scale.set(...vec(part.size,1,4096).map(v=>Math.max(.05,Math.abs(v))));
     const rot=vec(part.rotation,0,360);
     mesh.rotation.set(...rot.map(v=>THREE.MathUtils.degToRad(v)));
     if (part.projectile === true && typeof part.meshUrl === 'string' && /^https:\/\//.test(part.meshUrl) && mesh.userData.partMeshUrl !== part.meshUrl) {
@@ -2979,9 +3006,15 @@ class ScriptRuntime {
     if (!scripts.length) return;
     this._scriptApi = this._buildApi();
     console.log('[scripts] running', scripts.length, 'script(s)');
-    for (const s of scripts) {
+    const priority=s=>s.parent==='ReplicatedFirst'?0:s.parent==='StarterPlayerScripts'?1:s.parent==='StarterPlayer'?1:s.parent==='StarterCharacterScripts'?2:s.parent==='StarterGui'?3:s.parent==='StarterPack'?4:5;
+    for (const s of [...scripts].sort((a,b)=>priority(a)-priority(b))) {
       if (s.className !== 'LocalScript' && s.type !== 'LocalScript') { console.log('[scripts] server script handled by Python/Node server:', s.name); continue; }
       if (s.enabled === false) continue;
+      // Client scripts in server-only containers must not run in the browser.
+      if(!['ReplicatedFirst','StarterPlayerScripts','StarterPlayer','StarterCharacterScripts','StarterGui','StarterPack','Workspace'].includes(s.parent) && !String(s.parent||'').startsWith('Tool:')){
+        console.warn('[scripts] LocalScript ignored in unsupported location:',s.name,s.parent);
+        continue;
+      }
       if (!s.source || typeof s.source !== 'string') continue;
       this._run(s.source, s.name || 'Script').catch(err => {
         if (err && err.name === 'ScriptStopped') return;
@@ -3488,6 +3521,9 @@ class ScriptRuntime {
         if (name === 'StarterGui') return starterGui;
         if (name === 'Backpack') return backpack;
         if (name === 'StarterPack') return starterPack;
+        if (name === 'StarterPlayer') return {Name:'StarterPlayer',ClassName:'StarterPlayer',CharacterWalkSpeed:CONFIG.walkSpeed,CharacterJumpPower:CONFIG.jumpPower};
+        if (name === 'ReplicatedFirst') return {Name:'ReplicatedFirst',ClassName:'ReplicatedFirst',IsLoaded:()=>rt.running};
+        if (name === 'ServerStorage') return null;
         if (name === 'Lighting') return { __isService: 'Lighting' };
         throw new Error('Service not found: ' + name);
       }
@@ -4530,6 +4566,9 @@ class Network {
       case 'gui_snapshot':
         markupiaServerGuiRender(msg.nodes, this);
         break;
+      case 'instance_effect_snapshot':
+        if(Array.isArray(msg.effects))for(const item of msg.effects.slice(0,160))applyRemoteMarkupiaEffect(THREE,this.game.scene,item);
+        break;
       case 'gui_property':
         this.game._applyPublishedGuiProperty(msg);
         break;
@@ -5313,6 +5352,10 @@ class TouchControls {
 class Game {
   constructor({ gameRow, profile, isPreview }) {
     this.gameRow = gameRow;
+    // StarterPlayer values are authored in Studio, not hardcoded per game.
+    const starter=(gameRow?.data?.instanceTree||[]).find(n=>n.className==='StarterPlayer')?.props||{};
+    if(Number.isFinite(Number(starter.CharacterWalkSpeed)))CONFIG.walkSpeed=Math.max(0,Math.min(100,Number(starter.CharacterWalkSpeed)));
+    if(Number.isFinite(Number(starter.CharacterJumpPower)))CONFIG.jumpPower=Math.max(0,Math.min(200,Number(starter.CharacterJumpPower)));
     this.profile = profile;
     this.isPreview = !!isPreview;
     this.scriptRuntime = null;
@@ -6241,6 +6284,7 @@ class Game {
 
     this._updateHealthRegen(dt);
     this._updateParticles(dt);
+    tickMarkupiaEffects(this.scene,dt);
 
     if (this.ragdoll) {
       try { this.ragdoll.update(dt); } catch (e) { console.warn(e); }

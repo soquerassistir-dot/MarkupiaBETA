@@ -197,6 +197,7 @@ body.bottom-collapsed .bottom-body{display:none}
 #document-editor>div{font-size:11px;color:#61768c}
 #animation-dock .anim-workspace{height:100%;display:flex;flex-direction:column;font:12px Arial;color:#24384e;background:#f9fbff}#animation-dock .anim-top{display:flex;gap:6px;align-items:center;padding:7px;background:#e4eefb;border-bottom:1px solid #b5c9df;flex-wrap:wrap}#animation-dock .anim-top input[type=number]{width:55px}#animation-dock .anim-top input#anim-name{width:140px}#animation-dock .anim-body{flex:1;min-height:85px;display:grid;grid-template-columns:210px minmax(0,1fr);overflow:auto}#animation-dock .anim-names{display:flex;flex-direction:column;background:#f2f6fc;border-right:1px solid #afc6dd}#animation-dock .anim-name{height:29px;text-align:left;border:0;border-bottom:1px solid #d5e2ef;background:transparent;color:#274b70;padding-left:12px;cursor:pointer}#animation-dock .anim-name.active{background:#b7d8f8;font-weight:bold}#animation-dock .anim-rows{position:relative;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,#fff 0,#fff calc(10% - 1px),#d5e2ef 10%);min-width:380px}#animation-dock .anim-row{height:29px;position:relative;border-bottom:1px solid #d5e2ef;cursor:crosshair}#animation-dock .anim-key{position:absolute;top:8px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:#466f9c;border:1px solid #fff;cursor:ew-resize;touch-action:none;z-index:3}#animation-dock #anim-playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:#1478d5;pointer-events:none;z-index:2}#animation-dock .anim-help{padding:4px 10px;color:#647e9b;border-top:1px solid #b5c9df}#animation-dock .anim-top button{background:#eaf3ff;border:1px solid #8cb2d5;color:#174e80;border-radius:4px;padding:5px 9px}#animation-dock .anim-top button:hover{background:#c8e4ff}
 
+.tree-node.locked-service{cursor:default}.tree-node.locked-service .tree-name{font-weight:600}.tree-node.locked-service.dragging{opacity:1!important}
 /* Explorer asset icons: local inline SVG masks (no external icon dependency) */
 .tree-icon{display:inline-block;width:15px;height:15px;flex:0 0 15px;border-radius:0!important;background:currentColor!important;color:#64748b;mask-size:contain;mask-repeat:no-repeat;mask-position:center;}
 .ic-Part{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNyAxMiAzbDggNHYxMGwtOCA0LTgtNFY3em0wIDAgOCA0IDgtNE0xMiAxMXYxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");}
@@ -268,6 +269,48 @@ body.bottom-collapsed .bottom-body{display:none}
 .explorer-drag-ghost{position:fixed;z-index:999999;pointer-events:none;background:#dcecff;border:1px solid #4384c6;border-radius:5px;padding:5px 11px;color:#173b60;font:12px Arial,sans-serif;box-shadow:0 4px 14px #0003;white-space:nowrap}
 .explorer-pointer-dragging,.explorer-pointer-dragging *{cursor:grabbing!important;user-select:none!important}
 .side.explorer .tree-node.drag-over{background:#a7d7ff!important;outline:2px solid #2478be!important}
+
+/* Lucide outline icon set; embedded locally so Explorer works offline. */
+.side.explorer .tree-icon,.ctx-item .tree-icon{width:15px;height:15px;display:inline-block;flex-shrink:0;border:0; background:currentColor!important; -webkit-mask:var(--markupia-icon) center / contain no-repeat!important; mask:var(--markupia-icon) center / contain no-repeat!important; --markupia-icon:var(--markupia-icon-default);}
+.side.explorer .tree-node.locked-service{cursor:default!important}
+.side.explorer .tree-node.locked-service:active{cursor:default!important}
+.ctx-item .tree-icon{margin-right:8px;vertical-align:middle}
+.side.explorer .tree-icon,.ctx-item .tree-icon{--markupia-icon-default:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIxIDhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43M2w3IDRhMiAyIDAgMCAwIDIgMGw3LTRBMiAyIDAgMCAwIDIxIDE2WiIvPjxwYXRoIGQ9Im0zLjMgNyA4LjcgNSA4LjctNU0xMiAyMlYxMiIvPjwvc3ZnPg==");}
+.ic-Part,.ic-Baseplate,.ic-Wedge,.ic-CornerWedge,.ic-Cylinder,.ic-Sphere,.ic-MeshPart,.ic-Model,.ic-Terrain,.ic-DataModel,.ic-Workspace,.ic-Seat,.ic-VehicleSeat{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIxIDhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43M2w3IDRhMiAyIDAgMCAwIDIgMGw3LTRBMiAyIDAgMCAwIDIxIDE2WiIvPjxwYXRoIGQ9Im0zLjMgNyA4LjcgNSA4LjctNU0xMiAyMlYxMiIvPjwvc3ZnPg==");}
+.ic-Folder,.ic-Configuration{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIwIDIwSDRhMiAyIDAgMCAxLTItMlY2YTIgMiAwIDAgMSAyLTJoNWwyIDNoOWEyIDIgMCAwIDEgMiAydjlhMiAyIDAgMCAxLTIgMloiLz48L3N2Zz4=");}
+.ic-Script,.ic-LocalScript,.ic-ModuleScript{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE0IDJINmEyIDIgMCAwIDAtMiAydjE2YTIgMiAwIDAgMCAyIDJoMTJhMiAyIDAgMCAwIDItMlY4WiIvPjxwYXRoIGQ9Ik0xNCAydjZoNm0tMTAgNS0yIDIgMiAybTQtNCAyIDItMiAyIi8+PC9zdmc+");}
+.ic-RemoteEvent,.ic-RemoteFunction,.ic-BindableEvent,.ic-BindableFunction{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iOSIgeT0iMiIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEiLz48cmVjdCB4PSIyIiB5PSIxNiIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEiLz48cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxIi8+PHBhdGggZD0iTTEyIDh2NG0wIDBINXY0bTctNGg3djQiLz48L3N2Zz4=");}
+.ic-WeldConstraint,.ic-Motor6D,.ic-HingeConstraint,.ic-BallSocketConstraint,.ic-RopeConstraint,.ic-SpringConstraint,.ic-NoCollisionConstraint{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEwIDEzYTUgNSAwIDAgMCA3LjU0LjU0bDMtM2E1IDUgMCAwIDAtNy4wNy03LjA3bC0xLjcyIDEuNzEiLz48cGF0aCBkPSJNMTQgMTFhNSA1IDAgMCAwLTcuNTQtLjU0bC0zIDNhNSA1IDAgMCAwIDcuMDcgNy4wN2wxLjcxLTEuNzEiLz48L3N2Zz4=");}
+.ic-AlignPosition,.ic-AlignOrientation,.ic-Attachment{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgM3YxOE0yMSAzdjE4TTcgOWgxMHY2SDdaIi8+PC9zdmc+");}
+.ic-VectorForce,.ic-LinearVelocity,.ic-AngularVelocity{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgOGgxMmEzIDMgMCAxIDAtMy0zTTIgMTJoMTdhMyAzIDAgMSAxLTMgM000IDE2aDhhMyAzIDAgMSAxLTMgMyIvPjwvc3ZnPg==");}
+.ic-Players,.ic-Teams{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2IDIxdi0yYTQgNCAwIDAgMC00LTRINmE0IDQgMCAwIDAtNCA0djIiLz48Y2lyY2xlIGN4PSI5IiBjeT0iNyIgcj0iNCIvPjxwYXRoIGQ9Ik0yMiAyMXYtMmE0IDQgMCAwIDAtMy0zLjg3TTE2IDMuMTNhNCA0IDAgMCAxIDAgNy43NSIvPjwvc3ZnPg==");}
+.ic-StarterPlayer,.ic-StarterCharacter,.ic-StarterCharacterScripts,.ic-StarterPlayerScripts,.ic-Humanoid,.ic-Animator,.ic-Rig{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIwIDIxYTggOCAwIDAgMC0xNiAwIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSI4IiByPSI1Ii8+PC9zdmc+");}
+.ic-ServerScriptService,.ic-ServerStorage,.ic-RunService{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHJ4PSIyIi8+PHJlY3QgeD0iMiIgeT0iMTQiIHdpZHRoPSIyMCIgaGVpZ2h0PSI4IiByeD0iMiIvPjxwYXRoIGQ9Ik02IDZoLjAxTTYgMThoLjAxIi8+PC9zdmc+");}
+.ic-ReplicatedStorage,.ic-ReplicatedFirst,.ic-DataStoreService{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGVsbGlwc2UgY3g9IjEyIiBjeT0iNSIgcng9IjkiIHJ5PSIzIi8+PHBhdGggZD0iTTMgNXYxNGE5IDMgMCAwIDAgMTggMFY1TTMgMTJhOSAzIDAgMCAwIDE4IDAiLz48L3N2Zz4=");}
+.ic-PointLight{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMThoNm0tNSA0aDRNMTUuMDkgMTRhNiA2IDAgMSAwLTYuMTggMGMuNTcuNDggMS4wOSAxLjE0IDEuMDkgMnYyaDR2LTJjMC0uODYuNTItMS41MiAxLjA5LTJaIi8+PC9zdmc+");}
+.ic-SpotLight,.ic-SurfaceLight{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTMgMTkgMTItOS01LTctNyAxNlpNOSA2bDctMyA1IDctNiA1TTMgMTlsMTIgMk0xNiAxN2g2Ii8+PC9zdmc+");}
+.ic-Lighting,.ic-Atmosphere,.ic-Sky{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iNCIvPjxwYXRoIGQ9Ik0xMiAydjJtMCAxNnYyTTQuOTMgNC45M2wxLjQyIDEuNDJtMTEuMyAxMS4zIDEuNDIgMS40Mk0yIDEyaDJtMTYgMGgyTTQuOTMgMTkuMDdsMS40Mi0xLjQybTExLjMtMTEuMyAxLjQyLTEuNDIiLz48L3N2Zz4=");}
+.ic-ParticleEmitter,.ic-Beam,.ic-Trail,.ic-Highlight,.ic-BloomEffect,.ic-ColorCorrectionEffect{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTEyIDMtMS45IDUuOEw0IDExbDYuMSAyLjJMMTIgMTlsMS45LTUuOEwyMCAxMWwtNi4xLTIuMkwxMiAzWk00IDNsLjUgMS41TDYgNWwtMS41LjVMNCA3bC0uNS0xLjVMMiA1bDEuNS0uNUw0IDNabTE2IDEzIC44IDIuMkwyMyAxOWwtMi4yLjhMMjAgMjJsLS44LTIuMkwxNyAxOWwyLjItLjhMMjAgMTZaIi8+PC9zdmc+");}
+.ic-Team,.ic-SpawnLocation{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTQgMjJWNG0wIDFjNS0zIDggMyAxNiAwdjEyYy04IDMtMTEtMy0xNiAwIi8+PC9zdmc+");}
+.ic-ProximityPrompt,.ic-ClickDetector{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIwIDEwYzAgNS04IDEyLTggMTJTNCAxNSA0IDEwYTggOCAwIDEgMSAxNiAwWiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTAiIHI9IjIuNSIvPjwvc3ZnPg==");}
+.ic-ScreenGui,.ic-StarterGui,.ic-PlayerGui{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMiIgeT0iMyIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE1IiByeD0iMiIvPjxwYXRoIGQ9Ik04IDIyaDhtLTQtNHY0Ii8+PC9zdmc+");}
+.ic-Frame,.ic-ScrollingFrame,.ic-UIListLayout,.ic-UIPadding,.ic-UIGridLayout{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIvPjxwYXRoIGQ9Ik0zIDloMThNOSA5djEyIi8+PC9zdmc+");}
+.ic-TextButton,.ic-ImageButton,.ic-UICorner,.ic-UIStroke{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIvPjxwYXRoIGQ9Ik0zIDloMTgiLz48L3N2Zz4=");}
+.ic-TextLabel,.ic-TextBox,.ic-StringValue{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTQgN1Y0aDE2djNtLTgtM3YxNm0tNCAwaDgiLz48L3N2Zz4=");}
+.ic-ImageLabel,.ic-Decal,.ic-Texture{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIvPjxjaXJjbGUgY3g9IjguNSIgY3k9IjguNSIgcj0iMS41Ii8+PHBhdGggZD0ibTIxIDE1LTUtNUw1IDIxIi8+PC9zdmc+");}
+.ic-Sound,.ic-SoundService{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMThWNWwxMi0ydjEzTTkgOGwxMi0yIi8+PGVsbGlwc2UgY3g9IjYiIGN5PSIxOCIgcng9IjMiIHJ5PSIyIi8+PGVsbGlwc2UgY3g9IjE4IiBjeT0iMTYiIHJ4PSIzIiByeT0iMiIvPjwvc3ZnPg==");}
+.ic-Tool,.ic-StarterPack,.ic-Backpack{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE0LjcgNi4zYTEgMSAwIDAgMCAxIDFMMTkgNGE2IDYgMCAwIDEtOCA4bC03LjcgNy43YTIgMiAwIDAgMS0yLjgtMi44TDguMiA5QTYgNiAwIDAgMSAxNiAxWiIvPjwvc3ZnPg==");}
+.ic-Animation,.ic-KeyframeSequence{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIvPjxwYXRoIGQ9Im0xMCA4IDYgNC02IDRWOFptLTctMWgxOE0zIDE3aDE4Ii8+PC9zdmc+");}
+.ic-Health,.ic-HumanoidDescription{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIwLjggNC42YTUuNSA1LjUgMCAwIDAtNy44IDBMMTIgNS43bC0xLjEtMS4xYTUuNSA1LjUgMCAwIDAtNy44IDcuOEwxMiAyMWw4LjgtOC42YTUuNSA1LjUgMCAwIDAgMC03LjhaIi8+PC9zdmc+");}
+.ic-ObjectValue,.ic-Vector3Value{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTggM0g2YTIgMiAwIDAgMC0yIDJ2M2E0IDQgMCAwIDEtMiA0IDQgNCAwIDAgMSAyIDR2M2EyIDIgMCAwIDAgMiAyaDJNMTYgM2gyYTIgMiAwIDAgMSAyIDJ2M2E0IDQgMCAwIDAgMiA0IDQgNCAwIDAgMC0yIDR2M2EyIDIgMCAwIDEtMiAyaC0yIi8+PC9zdmc+");}
+.ic-NumberValue,.ic-IntValue{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTQgOWgxNk00IDE1aDE2TTEwIDMgNyAyMU0xNyAzbC0zIDE4Ii8+PC9zdmc+");}
+.ic-BoolValue{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iOSIvPjwvc3ZnPg==");}
+.ic-Color3Value{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48Y2lyY2xlIGN4PSI3IiBjeT0iOSIgcj0iMSIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iNiIgcj0iMSIvPjxjaXJjbGUgY3g9IjE3IiBjeT0iOSIgcj0iMSIvPjxwYXRoIGQ9Ik0xOCAxNmEyIDIgMCAwIDEtNCAwYzAtMiAyLTIgMi00Ii8+PC9zdmc+");}
+.ic-Camera{--markupia-icon:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIgMTJzNC03IDEwLTcgMTAgNyAxMCA3LTQgNy0xMCA3UzIgMTIgMiAxMloiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIzIi8+PC9zdmc+");}
+.ic-PointLight,.ic-SpotLight,.ic-SurfaceLight,.ic-Lighting{color:#d5a72e!important}
+.ic-ParticleEmitter,.ic-Beam,.ic-Trail,.ic-Highlight{color:#9862d5!important}
+.ic-RemoteFunction,.ic-RemoteEvent,.ic-BindableEvent,.ic-BindableFunction{color:#d26b8c!important}
+.ic-Constraint,.ic-WeldConstraint,.ic-HingeConstraint,.ic-RopeConstraint,.ic-Motor6D,.ic-Attachment{color:#439b86!important}
 </style>
 <style id="markupia-asset-import-style">
 #asset-import-btn{background:#e7f1ff;color:#194a7a;border:1px solid #9ab9da;border-radius:4px;padding:6px 10px;cursor:pointer;font-weight:700}
@@ -456,6 +499,7 @@ body.bottom-collapsed .bottom-body{display:none}
 import { bridge as neonBridge } from "/neon-bridge.js";
 window.markupiaNeonBridge = neonBridge;
 import * as THREE from 'three';
+import {createMarkupiaEffect,applyMarkupiaEffect,tickMarkupiaEffects,isMarkupiaEffect} from './markupia-effects.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
@@ -909,8 +953,19 @@ class Instance{
 }
 
 
+const MARKUPIA_LOCKED_SERVICES=new Set(['Game','Workspace','Players','Lighting','ReplicatedStorage','ReplicatedFirst','ServerScriptService','ServerStorage','StarterPlayer','StarterPlayerScripts','StarterCharacterScripts','StarterGui','StarterPack','Teams','SoundService']);
+function isMarkupiaLockedInstance(inst){
+  return !!inst && (inst===Studio?.tree?.game || (inst.parent===Studio?.tree?.game && MARKUPIA_LOCKED_SERVICES.has(inst.className)) || ((inst.className==='StarterPlayerScripts'||inst.className==='StarterCharacterScripts') && inst.parent===Studio?.tree?.starterPlayer));
+}
 function canExplorerReparent(inst,dest){
   if(!inst || !dest || !(dest instanceof Instance) || inst===dest)return false;
+  if(isMarkupiaLockedInstance(inst))return false;
+  // GUI objects belong in GUI containers, client scripts in client containers.
+  const asc=(node,cls)=>{while(node){if(node.className===cls)return true;node=node.parent;}return false;};
+  if(inst instanceof GuiObject && !(dest instanceof GuiObject) && !asc(dest,'StarterGui'))return false;
+  if(inst.className==='LocalScript' && !(asc(dest,'StarterPlayer')||asc(dest,'StarterGui')||asc(dest,'StarterPack')||asc(dest,'ReplicatedFirst')||asc(dest,'Workspace')))return false;
+  if(inst.className==='Script' && (asc(dest,'StarterGui')||asc(dest,'ReplicatedFirst')))return false;
+  if(['PointLight','SpotLight','SurfaceLight','ParticleEmitter','Attachment','Highlight'].includes(inst.className) && !asc(dest,'Workspace'))return false;
   let cursor=dest;
   while(cursor){if(cursor===inst)return false;cursor=cursor.parent;}
   const roots=Studio?.tree;
@@ -1152,7 +1207,17 @@ class Part extends Instance{
       else if(v&&!was) Studio._removeDynamicPart(this);
     }
   }
-  setCanCollide(v){this.props.CanCollide=!!v;}
+  setCanCollide(v){
+    const next=!!v;
+    if(this.props.CanCollide===next)return;
+    this.props.CanCollide=next;
+    // A non-collidable unanchored part still falls, but must never become an
+    // invisible solid obstacle while simulating in Studio.
+    if(Studio?.playing && !this.props.Anchored){
+      Studio._removeDynamicPart(this);
+      Studio._addDynamicPart(this);
+    }
+  }
   setCastShadow(v){this.props.CastShadow=!!v;this.mesh.castShadow=!!v;}
   setReflectance(v){
     v=Math.max(0,Math.min(1,+v));
@@ -1262,9 +1327,11 @@ const MARKUPIA_COMPONENTS = Object.freeze({
     Highlight:{Enabled:true,FillColor:'#00ff00',OutlineColor:'#ffffff'},Seat:{Disabled:false},VehicleSeat:{Disabled:false}
   },
   'Effects':{
-    PointLight:{Brightness:1,Range:16,Color:'#ffffff',Enabled:true},SpotLight:{Brightness:1,Range:16,Color:'#ffffff',Enabled:true},
-    SurfaceLight:{Brightness:1,Range:16,Color:'#ffffff',Enabled:true},
-    ParticleEmitter:{Enabled:true,Rate:5,Speed:5},Beam:{Enabled:true,Attachment0:null,Attachment1:null},Trail:{Enabled:true,Attachment0:null,Attachment1:null}
+    PointLight:{Brightness:1,Range:16,Color:'#ffffff',Enabled:true},
+    SpotLight:{Brightness:1,Range:16,Angle:75,Color:'#ffffff',Enabled:true},
+    SurfaceLight:{Brightness:1,Range:16,Angle:100,Color:'#ffffff',Enabled:true},
+    ParticleEmitter:{Enabled:true,Rate:5,Speed:5,Lifetime:2,Size:.35,Color:'#ffffff',Transparency:0},
+    Beam:{Enabled:true,Attachment0:null,Attachment1:null},Trail:{Enabled:true,Attachment0:null,Attachment1:null}
   },
   'UI & animation':{
     ImageLabel:{Image:'',Visible:true},ImageButton:{Image:'',Visible:true},ScrollingFrame:{Visible:true},
@@ -1280,10 +1347,20 @@ class GenericInstance extends Instance {
     if(kind==='Attachment'){
       this.mesh=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshBasicMaterial({color:0x10e038,depthTest:false}));
       this.mesh.renderOrder=1000;this.mesh.userData.instance=this;
-      const holder=this._threeParent();if(holder&&this._isInWorkspace())holder.add(this.mesh);
+    }else if(isMarkupiaEffect(kind)){
+      this.mesh=createMarkupiaEffect(THREE,kind,this.props);
+      this.mesh.userData.instance=this;
+      // Keep interactive Studio and published game rendering in parity.
+      Studio.scene.userData.markupiaEffects||=new Map();
+      Studio.scene.userData.markupiaEffects.set(String(this.id),this.mesh);
     }
+    if(this.mesh&&this._isInWorkspace()){const holder=this._threeParent();if(holder)holder.add(this.mesh);}
   }
-  apply(){if(this.className==='Attachment'&&this.mesh){const p=this.props.Position||{};this.mesh.position.set(Number(p.x)||0,Number(p.y)||0,Number(p.z)||0);this.mesh.visible=this.props.Visible!==false&&this._isInWorkspace();}}
+  apply(){
+    if(this.className==='Attachment'&&this.mesh){const p=this.props.Position||{};this.mesh.position.set(Number(p.x)||0,Number(p.y)||0,Number(p.z)||0);this.mesh.visible=this.props.Visible!==false&&this._isInWorkspace();}
+    else if(isMarkupiaEffect(this.className)&&this.mesh)applyMarkupiaEffect(THREE,this.mesh,this.className,this.props);
+  }
+  destroy(){Studio.scene?.userData?.markupiaEffects?.delete(String(this.id));super.destroy();}
 }
 function createGenericInstance(kind,parent) {
   if(kind==='WeldConstraint'){
@@ -2198,7 +2275,7 @@ const Studio={
     tree.innerHTML='';
     const render=(inst,depth,container)=>{
       const el=document.createElement('div');
-      el.className='tree-node';el.draggable=false;el.dataset.id=inst.id;
+      el.className='tree-node';el.draggable=false;el.dataset.id=inst.id;if(isMarkupiaLockedInstance(inst)){el.classList.add('locked-service');el.title='System service — cannot be moved, renamed or deleted';}
       if(this.selection.includes(inst)) el.classList.add('selected');
       el.style.paddingLeft=(6+depth*11)+'px';
       const caret=document.createElement('span');
@@ -2234,7 +2311,7 @@ const Studio={
       // Pointer-based Explorer reparenting: works independently of HTML5 drag-and-drop.
       // Keep the native handlers below as a fallback for keyboard/desktop browsers.
       el.addEventListener('pointerdown',e=>{
-        if(e.button!==0 || e.target.closest('.tree-add') || e.target.closest('.tree-caret')) return;
+        if(e.button!==0 || isMarkupiaLockedInstance(inst) || e.target.closest('.tree-add') || e.target.closest('.tree-caret')) return;
         if(e.pointerType==='mouse' && e.detail>1) return;
         const startX=e.clientX,startY=e.clientY;
         let active=false,ghost=null,target=null;
@@ -2291,7 +2368,7 @@ const Studio={
         window.addEventListener('pointerup',up,true);
         window.addEventListener('pointercancel',cancel,true);
       });
-      el.addEventListener('dragstart',e=>{
+      el.addEventListener('dragstart',e=>{if(isMarkupiaLockedInstance(inst)){e.preventDefault();return;}
         e.stopPropagation();
         if(!this.selection.includes(inst)) this.selection=[inst];
         e.dataTransfer.setData('text/plain',String(inst.id));
@@ -2357,9 +2434,10 @@ const Studio={
     m.innerHTML='';
     if(this.selection.length===1){
       const inst=this.selection[0];
+      if(!isMarkupiaLockedInstance(inst)){
       m.appendChild(this._ctxItem('Rename',()=>{const n=prompt('New name:',inst.name);if(n){inst.name=n;this.refreshExplorer();}}));
       m.appendChild(this._ctxItem('Duplicate',()=>this.duplicateSelection()));
-      m.appendChild(this._ctxItem('Delete',()=>this.deleteSelection(),true));
+      m.appendChild(this._ctxItem('Delete',()=>this.deleteSelection(),true));}
       m.appendChild(this._ctxSep());
     }
     if(this.selection.length===2){
@@ -2375,7 +2453,13 @@ const Studio={
     const m=document.getElementById('ctx-menu');
     m.innerHTML='';
     const section=label=>{const el=document.createElement('div');el.className='ctx-section';el.textContent=label;m.appendChild(el);};
-    const item=(label,fn)=>m.appendChild(this._ctxItem(label,fn));
+    const item=(label,fn)=>{
+      const button=this._ctxItem(label,fn);
+      const icon=document.createElement('span');
+      icon.className='tree-icon ic-'+label.replace(/^Block$/,'Part').replace(/\s+/g,'');
+      icon.style.cssText='display:inline-block;vertical-align:middle;margin-right:8px';
+      button.prepend(icon);m.appendChild(button);
+    };
     const select=inst=>{this.selection=[inst];this.refreshExplorer();this.refreshProps();this._attachGizmo();};
     const workspace=this.tree.workspace;
     const inside=(node,root)=>{while(node){if(node===root)return true;node=node.parent;}return false;};
@@ -2471,7 +2555,7 @@ const Studio={
     if(!this.selection.length){el.innerHTML='<div class="prop-empty">No selection</div>';return;}
     if(this.selection.length>1){el.innerHTML='<div class="prop-empty">'+this.selection.length+' objects</div>';return;}
     const inst=this.selection[0];
-    this._addProp(el,'Name','text',inst.name,v=>{inst.name=v;this.refreshExplorer();});
+    if(!isMarkupiaLockedInstance(inst))this._addProp(el,'Name','text',inst.name,v=>{inst.name=v;this.refreshExplorer();});
     const sec=document.createElement('div');
     sec.className='prop-section';sec.textContent=inst.className+(inst.isBaseplate?' · Baseplate':'');
     el.appendChild(sec);
@@ -2649,10 +2733,7 @@ const Studio={
 
   deleteSelection(){
     if(!this.selection.length) return;
-    const items=this.selection.filter(i=>
-      i!==this.tree.workspace&&i!==this.tree.lighting&&
-      i!==this.tree.replicated&&i!==this.tree.server&&
-      i!==this.tree.starterPlayer&&i!==this.tree.starterGui&&i!==this.tree.starterPack);
+    const items=this.selection.filter(i=>!isMarkupiaLockedInstance(i));
     items.forEach(i=>{this._welds=this._welds.filter(w=>w.part0!==i&&w.part1!==i);i.destroy();});
     this.selection=[];
     this.refreshExplorer();this.refreshProps();this._updHUD();this._attachGizmo();
@@ -2663,6 +2744,7 @@ const Studio={
     if(!this.selection.length) return;
     const ns=[];
     for(const inst of this.selection){
+      if(isMarkupiaLockedInstance(inst))continue;
       const c=cloneInstance(inst);
       if(c) ns.push(c);
     }
@@ -2676,7 +2758,7 @@ const Studio={
     const folder=new Folder(this.tree.workspace);
     folder.name='Group';
     for(const inst of [...this.selection]){
-      if(inst===this.tree.workspace) continue;
+      if(isMarkupiaLockedInstance(inst))continue;
       inst.setParent(folder);
     }
     this.selection=[folder];
@@ -2756,7 +2838,7 @@ const Studio={
     this._dynamic=[];
     const walk=(inst)=>{
       if(inst._rigPart) return;
-      if(inst instanceof Part&&!inst.props.Anchored&&inst.props.CanCollide&&inst.mesh){
+      if(inst instanceof Part&&!inst.props.Anchored&&inst.mesh){
         this._addDynamicPart(inst);
       }
       inst.children.forEach(walk);
@@ -2780,8 +2862,10 @@ const Studio={
       new THREE.Vector3(body.pos.x-body.hx,body.pos.y,body.pos.z-body.hz),
       new THREE.Vector3(body.pos.x+body.hx,body.pos.y+body.height,body.pos.z+body.hz));
     box._stamp=0;
-    this._physics.boxes.push(box);
-    this._physics.big.push(box);
+    if(part.props.CanCollide){
+      this._physics.boxes.push(box);
+      this._physics.big.push(box);
+    }
     this._dynamic.push({part,body,box});
   },
 
@@ -3076,6 +3160,7 @@ const Studio={
 
   const PAD = 0.18;
   for(const dp of this._dynamic){
+    if(!dp.part.props.CanCollide)continue;
     const bb = dp.body;
 
     const pMinX = body.pos.x - body.hx - PAD;
@@ -3170,7 +3255,12 @@ const Studio={
     const bb=dp.body;
     bb.vel.y-=CONFIG.gravity*dt;
     if(bb.vel.y<-CONFIG.maxFallSpeed) bb.vel.y=-CONFIG.maxFallSpeed;
-    physics.move(bb,bb.vel.x*dt,bb.vel.y*dt,bb.vel.z*dt,dp.box);
+    if(dp.part.props.CanCollide){
+      physics.move(bb,bb.vel.x*dt,bb.vel.y*dt,bb.vel.z*dt,dp.box);
+    }else{
+      bb.pos.addScaledVector(bb.vel,dt);
+      bb.grounded=false;
+    }
     if(bb.grounded){
       const f = Math.pow(0.82, dt*60);
       bb.vel.x *= f;
@@ -3386,6 +3476,7 @@ const Studio={
       this._camMove(dt);this.controls.update();
     }
     for(const weld of this._welds.slice(0,128))weld.updateGuide?.();
+    tickMarkupiaEffects(this.scene,dt);
     this.renderer.render(this.scene,this.camera);
   },
 
