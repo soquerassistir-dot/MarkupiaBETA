@@ -2983,15 +2983,13 @@ class ScriptRuntime {
         rt.game._updateHealthBar();
       }
     };
-     Object.defineProperty(humanoid, "WalkSpeed", {
-    get: () => humanoid._walkSpeed ?? CONFIG.walkSpeed,
-    set: value => {
+    Object.defineProperty(humanoid, 'WalkSpeed', {
+      get: () => rt.game._playerWalkSpeed ?? CONFIG.walkSpeed,
+      set: value => {
         const speed = Number(value);
-        if (Number.isFinite(speed)) {
-            humanoid._walkSpeed = Math.max(0, speed);
-        }
-    }
-   });
+        if (Number.isFinite(speed)) rt.game._playerWalkSpeed = Math.max(0, speed);
+      }
+    });
     Object.defineProperties(humanoid, {
       Health: {
         get: () => rt.game.player?.health ?? 0,
@@ -5879,8 +5877,8 @@ class Game {
     const moveZ = fz * iz + rz * ix;
 
     /* ---- aceleração linear em direção à velocidade alvo (WalkSpeed constante, sem corrida) ---- */
-    const speed = this.scripts?._humanoid?.WalkSpeed ?? CONFIG.walkSpeed;
-   const tvx = moveX * speed, tvz = moveZ * speed;
+    const speed = this._playerWalkSpeed ?? CONFIG.walkSpeed;
+    const tvx = moveX * speed, tvz = moveZ * speed;
     const accel = body.grounded ? (hasInput ? M.groundAccel : M.groundDecel)
                                 : (hasInput ? M.airAccel : M.airDecel);
     const dvx = tvx - v.x, dvz = tvz - v.z;
