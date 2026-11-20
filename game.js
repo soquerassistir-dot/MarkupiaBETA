@@ -2140,11 +2140,41 @@ const GENERATORS = {
         mesh.visible = false;
         loadGLTFCloned(meshAsset.url.trim()).then(model => {
           if (!model) { mesh.visible = true; return; }
-          model.position.copy(mesh.position);
-          model.quaternion.copy(mesh.quaternion);
-          model.scale.set(p.sx || 1, p.sy || 1, p.sz || 1);
+          // Normalize the imported GLB's actual local geometry bounds to the
+          // same dimensions used by the Studio host Part. GLB units are NOT studs.
+          model.position.set(0, 0, 0);
+          model.quaternion.identity();
+          model.scale.set(1, 1, 1);
+          model.updateMatrixWorld(true);
+          const sourceBounds = new THREE.Box3();
+          model.traverse(o => {
+            if (!o.isMesh || !o.geometry) return;
+            if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+            if (!o.geometry.boundingBox) return;
+            sourceBounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+          });
+          if (sourceBounds.isEmpty()) { mesh.visible = true; return; }
+          const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+          const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
+          const fittedScale = new THREE.Vector3(
+            sourceSize.x > 1e-6 ? Math.max(0.05, p.sx || 1) / sourceSize.x : 1,
+            sourceSize.y > 1e-6 ? Math.max(0.05, p.sy || 1) / sourceSize.y : 1,
+            sourceSize.z > 1e-6 ? Math.max(0.05, p.sz || 1) / sourceSize.z : 1
+          );
+          // Use a wrapper so centering happens in local coordinates before
+          // the host's rotation is applied, just as in the Studio viewport.
+          const wrapper = new THREE.Group();
+          wrapper.position.copy(mesh.position);
+          wrapper.quaternion.copy(mesh.quaternion);
+          model.scale.copy(fittedScale);
+          model.position.set(
+            -sourceCenter.x * fittedScale.x,
+            -sourceCenter.y * fittedScale.y,
+            -sourceCenter.z * fittedScale.z
+          );
           model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-          scene.add(model);
+          wrapper.add(model);
+          scene.add(wrapper);
         }).catch(err => { console.warn('[game] MeshPart GLB failed', err); mesh.visible = true; });
       }
 
