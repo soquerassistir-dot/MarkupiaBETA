@@ -761,13 +761,23 @@ class PhysicsWorld {
     return out;
   }
 
+  // Narrow phase: test player AABB against a MeshPart's rotated footprint.
+  _touches(box, x, y, z, hx, hz, h) {
+    if (!(y < box.max.y - EPS && y + h > box.min.y + EPS)) return false;
+    const obb = box._meshOBB;
+    if (!obb) return x - hx < box.max.x - EPS && x + hx > box.min.x + EPS && z - hz < box.max.z - EPS && z + hz > box.min.z + EPS;
+    const dx = x - obb.x, dz = z - obb.z;
+    const c = Math.cos(obb.angle), si = Math.sin(obb.angle);
+    const lx = dx * c + dz * si, lz = -dx * si + dz * c;
+    if (Math.abs(lx) >= obb.hx + Math.abs(c)*hx + Math.abs(si)*hz - EPS) return false;
+    if (Math.abs(lz) >= obb.hz + Math.abs(si)*hx + Math.abs(c)*hz - EPS) return false;
+    if (Math.abs(dx) >= hx + Math.abs(c)*obb.hx + Math.abs(si)*obb.hz - EPS) return false;
+    if (Math.abs(dz) >= hz + Math.abs(si)*obb.hx + Math.abs(c)*obb.hz - EPS) return false;
+    return true;
+  }
+
   _overlaps(list, x, y, z, hx, hz, h) {
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
-      if (x - hx < b.max.x - EPS && x + hx > b.min.x + EPS &&
-          y      < b.max.y - EPS && y + h  > b.min.y + EPS &&
-          z - hz < b.max.z - EPS && z + hz > b.min.z + EPS) return true;
-    }
+    for (const box of list) if (this._touches(box, x, y, z, hx, hz, h)) return true;
     return false;
   }
 
@@ -778,6 +788,7 @@ class PhysicsWorld {
       let moved = false;
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
+        if (b._meshOBB) continue;
         if (!(p.x - hx < b.max.x - EPS && p.x + hx > b.min.x + EPS &&
               p.y      < b.max.y - EPS && p.y + h  > b.min.y + EPS &&
               p.z - hz < b.max.z - EPS && p.z + hz > b.min.z + EPS)) continue;
@@ -809,6 +820,27 @@ class PhysicsWorld {
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
+      if (b._meshOBB) {
+        if (y1 <= b.min.y + EPS || y0 >= b.max.y - EPS) continue;
+        const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.2));
+        let hitAt = null;
+        const test = t => this._touches(b, isX ? p.x + d*t : p.x, p.y, isX ? p.z : p.z + d*t, body.hx, body.hz, body.height);
+        for (let j = 1; j <= steps; j++) {
+          const t = j / steps;
+          if (test(t)) {
+            let lo = (j-1)/steps, hi = t;
+            for (let k = 0; k < 12; k++) { const mid = (lo+hi)/2; if (test(mid)) hi = mid; else lo = mid; }
+            hitAt = lo; break;
+          }
+        }
+        if (hitAt !== null) {
+          const candidate = d * hitAt;
+          if (!blocked || Math.abs(candidate) < Math.abs(allowed)) allowed = candidate;
+          blocked = true;
+          rise = Math.max(rise, b.max.y - y0);
+        }
+        continue;
+      }
       const oMin = isX ? b.min.z : b.min.x, oMax = isX ? b.max.z : b.max.x;
       if (po + hOther <= oMin + EPS || po - hOther >= oMax - EPS) continue;
       if (y1 <= b.min.y + EPS || y0 >= b.max.y - EPS) continue;
@@ -871,8 +903,12 @@ class PhysicsWorld {
     let landTop = -Infinity, ceilBottom = Infinity;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
-      if (x - hx >= b.max.x - EPS || x + hx <= b.min.x + EPS) continue;
-      if (z - hz >= b.max.z - EPS || z + hz <= b.min.z + EPS) continue;
+      if (b._meshOBB) {
+        if (!this._touches(b, x, b.min.y - h/2, z, hx, hz, h + (b.max.y-b.min.y) + 2)) continue;
+      } else {
+        if (x - hx >= b.max.x - EPS || x + hx <= b.min.x + EPS) continue;
+        if (z - hz >= b.max.z - EPS || z + hz <= b.min.z + EPS) continue;
+      }
       if (b.max.y <= p.y + 2 * EPS) { if (b.max.y > landTop) landTop = b.max.y; }
       if (b.min.y >= p.y + h - 2 * EPS) { if (b.min.y < ceilBottom) ceilBottom = b.min.y; }
     }
@@ -2198,6 +2234,12 @@ const GENERATORS = {
         );
         mesh.userData.__physicsBox = physics.addBox(p.x, p.y, p.z, aabb.sx, aabb.sy, aabb.sz);
         mesh.userData.__physicsWorld = physics;
+        if (meshAsset || mesh.userData.partKind === 'MeshPart') {
+          mesh.userData.__physicsBox._meshOBB = {
+            x: p.x, z: p.z, hx: p.sx / 2, hz: p.sz / 2,
+            angle: THREE.MathUtils.degToRad(p.ry || 0)
+          };
+        }
       }
 
       if (Array.isArray(p.decals) && p.decals.length) {
@@ -3777,7 +3819,7 @@ class ScriptRuntime {
     });
     Object.defineProperty(wrap, 'Position', {
       get: () => ({ x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }),
-      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); if (mesh.userData.__physicsBox) { const box = mesh.userData.__physicsBox; const center = box.getCenter(new THREE.Vector3()); box.translate(mesh.position.clone().sub(center)); mesh.userData.__physicsWorld?.refreshBoxes(); } this._queuePartSync(mesh); notify('Position'); } }
+      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); if (mesh.userData.__physicsBox) { const box = mesh.userData.__physicsBox; const center = box.getCenter(new THREE.Vector3()); box.translate(mesh.position.clone().sub(center)); if (box._meshOBB) { box._meshOBB.x = mesh.position.x; box._meshOBB.z = mesh.position.z; } mesh.userData.__physicsWorld?.refreshBoxes(); } this._queuePartSync(mesh); notify('Position'); } }
     });
     Object.defineProperty(wrap, 'Size', {
       get: () => {
@@ -3794,6 +3836,15 @@ class ScriptRuntime {
         const old = mesh.geometry;
         mesh.geometry = new THREE.BoxGeometry(+v.x || 1, +v.y || 1, +v.z || 1);
         if (old) old.dispose();
+        const pb = mesh.userData.__physicsBox;
+        if (pb) {
+          const dims = computeRotatedAABB(+v.x || 1, +v.y || 1, +v.z || 1,
+            THREE.MathUtils.radToDeg(mesh.rotation.x), THREE.MathUtils.radToDeg(mesh.rotation.y), THREE.MathUtils.radToDeg(mesh.rotation.z));
+          pb.min.set(mesh.position.x-dims.sx/2, mesh.position.y-dims.sy/2, mesh.position.z-dims.sz/2);
+          pb.max.set(mesh.position.x+dims.sx/2, mesh.position.y+dims.sy/2, mesh.position.z+dims.sz/2);
+          if (pb._meshOBB) { pb._meshOBB.hx = (+v.x || 1)/2; pb._meshOBB.hz = (+v.z || 1)/2; }
+          mesh.userData.__physicsWorld?.refreshBoxes();
+        }
         this._queuePartSync(mesh); notify('Size');
       }
     });
@@ -3824,6 +3875,13 @@ class ScriptRuntime {
           );
           physicsBox.min.set(mesh.position.x - bounds.sx / 2, mesh.position.y - bounds.sy / 2, mesh.position.z - bounds.sz / 2);
           physicsBox.max.set(mesh.position.x + bounds.sx / 2, mesh.position.y + bounds.sy / 2, mesh.position.z + bounds.sz / 2);
+          if (physicsBox._meshOBB) {
+            physicsBox._meshOBB.angle = mesh.rotation.y;
+            physicsBox._meshOBB.x = mesh.position.x;
+            physicsBox._meshOBB.z = mesh.position.z;
+            physicsBox._meshOBB.hx = sx / 2;
+            physicsBox._meshOBB.hz = sz / 2;
+          }
           mesh.userData.__physicsWorld?.refreshBoxes();
         }
         this._queuePartSync(mesh); notify('Rotation');
