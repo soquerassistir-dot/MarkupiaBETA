@@ -4530,6 +4530,14 @@ class Network {
       case 'gui_snapshot':
         markupiaServerGuiRender(msg.nodes, this);
         break;
+      case 'gui_property':
+        this.game._applyPublishedGuiProperty(msg);
+        break;
+      case 'gui_state':
+        if (Array.isArray(msg.changes)) {
+          for (const change of msg.changes.slice(0,256)) this.game._applyPublishedGuiProperty(change);
+        }
+        break;
       case 'script_status':
         if (msg.ok) {
           console.log('[server scripts] ready:', msg.room, msg.scripts, 'script(s)');
@@ -5385,6 +5393,47 @@ class Game {
     this._updateHealthBar();
   }
 
+  _applyPublishedGuiProperty(change) {
+    const id=String(change?.id??'');
+    const key=change?.property;
+    if (!/^\d{1,24}$/.test(id) || typeof key!=='string') return;
+    const layer=document.getElementById('markupia-player-gui') || this.scriptRuntime?.guiLayer;
+    const el=layer?.querySelector(`[data-markupia-gui-id="${id}"]`);
+    if (!el) return;
+    const v=change.value;
+    const cls=el.dataset.markupiaGui;
+    const clamp=(n,def,min,max)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Number(n))):def;
+    if (key==='Text' && (cls==='TextLabel'||cls==='TextButton')) {
+      const span=el.querySelector(':scope > span');
+      if (span) span.textContent=String(v??'').slice(0,500);
+    } else if (key==='TextColor' && /^#[0-9a-fA-F]{6}$/.test(String(v))) {
+      const span=el.querySelector(':scope > span');
+      if (span) span.style.color=v;
+    } else if (key==='TextSize') {
+      const span=el.querySelector(':scope > span');
+      if (span) span.style.fontSize=clamp(v,18,1,200)+'px';
+    } else if (key==='Visible') {
+      el.style.display=v===false?'none':cls==='ScreenGui'?'block':'flex';
+    } else if (key==='Position' && v && typeof v==='object') {
+      el.style.left=clamp(v.x,0,-20000,20000)+'px';
+      el.style.top=clamp(v.y,0,-20000,20000)+'px';
+    } else if (key==='Size' && v && typeof v==='object' && cls!=='ScreenGui') {
+      el.style.width=clamp(v.x,200,0,20000)+'px';
+      el.style.height=clamp(v.y,60,0,20000)+'px';
+    } else if (key==='BackgroundColor' && /^#[0-9a-fA-F]{6}$/.test(String(v))) {
+      el.dataset.markupiaBgColor=v;
+      const alpha=clamp(el.dataset.markupiaBgTransparency,cls==='TextLabel'?1:0,0,1);
+      el.style.backgroundColor=`color-mix(in srgb, ${v} ${(1-alpha)*100}%, transparent)`;
+    } else if (key==='BackgroundTransparency') {
+      const alpha=clamp(v,0,0,1);
+      el.dataset.markupiaBgTransparency=String(alpha);
+      const color=el.dataset.markupiaBgColor||'#2a2a2a';
+      el.style.backgroundColor=`color-mix(in srgb, ${color} ${(1-alpha)*100}%, transparent)`;
+    } else if (key==='ZIndex') {
+      el.style.zIndex=String(clamp(v,1,-100,1000));
+    }
+  }
+
   _mountPublishedGui() {
     if (this._guiResizeController) this._guiResizeController.abort();
     if (this._guiResizeObserver) this._guiResizeObserver.disconnect();
@@ -5406,6 +5455,7 @@ class Game {
       const props = node.props && typeof node.props === 'object' ? node.props : {};
       const el = document.createElement('div');
       el.dataset.markupiaGui = cls;
+      if (Number.isInteger(node.id)) el.dataset.markupiaGuiId = String(node.id);
       el.dataset.name = String(node.name || cls).slice(0, 100);
       el.style.position = 'absolute';
       el.style.boxSizing = 'border-box';
