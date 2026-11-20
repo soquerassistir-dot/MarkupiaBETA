@@ -2182,6 +2182,9 @@ const GENERATORS = {
       // A MeshPart replaces the visual geometry of its host Part.
       // Keep the host dimensions for selection and physics, but do not draw its box.
       const meshAsset = Array.isArray(p.assets) ? p.assets.find(a => a.kind === 'MeshPart' && typeof a.url === 'string' && a.url.trim()) : null;
+      // The Part remains a transform/collision host for the GLB. Its box must
+      // stay transparent even when the server sends world_part updates.
+      mesh.userData.__markupiaMeshHost = !!meshAsset;
       if (meshAsset) {
         mesh.castShadow = false;
         const originalMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -2201,7 +2204,12 @@ const GENERATORS = {
             if (!o.geometry.boundingBox) return;
             sourceBounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
           });
-          if (sourceBounds.isEmpty()) { mesh.visible = true; return; }
+          if (sourceBounds.isEmpty()) {
+            mesh.userData.__markupiaMeshHost = false;
+            for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; }
+            mesh.castShadow = true;
+            return;
+          }
           const sourceSize = sourceBounds.getSize(new THREE.Vector3());
           const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
           const fittedScale = new THREE.Vector3(
@@ -2224,7 +2232,7 @@ const GENERATORS = {
           model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
           wrapper.add(model);
           mesh.add(wrapper);
-        }).catch(err => { console.warn('[game] MeshPart GLB failed', err); for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; } mesh.castShadow = true; });
+        }).catch(err => { console.warn('[game] MeshPart GLB failed', err); mesh.userData.__markupiaMeshHost = false; for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; } mesh.castShadow = true; });
       }
 
       if (p.anchored !== false) {
@@ -2594,8 +2602,19 @@ class ScriptRuntime {
       );
       const mats=Array.isArray(authored.material)?authored.material:[authored.material];
       for(const mat of mats) {
-        if(typeof part.color==='string' && /^#[0-9a-fA-F]{6}$/.test(part.color))mat?.color?.set(part.color);
-        if(mat){mat.opacity=1-Math.max(0,Math.min(1,finite(part.transparency)));mat.transparent=mat.opacity<1;mat.needsUpdate=true;}
+        if(!mat)continue;
+        if (authored.userData.__markupiaMeshHost) {
+          // Do not reveal the invisible host box around an imported GLB.
+          mat.opacity=0;
+          mat.transparent=true;
+          mat.depthWrite=false;
+        } else {
+          if(typeof part.color==='string' && /^#[0-9a-fA-F]{6}$/.test(part.color))mat.color?.set(part.color);
+          mat.opacity=1-Math.max(0,Math.min(1,finite(part.transparency)));
+          mat.transparent=mat.opacity<1;
+          mat.depthWrite=true;
+        }
+        mat.needsUpdate=true;
       }
       return;
     }
