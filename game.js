@@ -709,6 +709,11 @@ class PhysicsWorld {
     this._list = [];
   }
 
+  refreshBoxes() {
+    this.cells.clear(); this.big.length = 0;
+    for (const box of this.boxes) this._insert(box);
+  }
+
   addBox(cx, cy, cz, sx, sy, sz) {
     const box = new THREE.Box3(
       new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2),
@@ -2132,14 +2137,21 @@ const GENERATORS = {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
+      mesh.userData.scriptName = String(p.name || p.Name || 'Part');
+      mesh.userData.partKind = String(p.type || p.className || 'Part');
+      mesh.userData.__worldPart = true;
+      if (!scene.userData.__markupiaWorldParts) scene.userData.__markupiaWorldParts = [];
+      scene.userData.__markupiaWorldParts.push(mesh);
 
       // A MeshPart replaces the visual geometry of its host Part.
       // Keep the host dimensions for selection and physics, but do not draw its box.
       const meshAsset = Array.isArray(p.assets) ? p.assets.find(a => a.kind === 'MeshPart' && typeof a.url === 'string' && a.url.trim()) : null;
       if (meshAsset) {
-        mesh.visible = false;
+        mesh.castShadow = false;
+        const originalMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of originalMaterials) { mat.transparent = true; mat.opacity = 0; mat.depthWrite = false; mat.needsUpdate = true; }
         loadGLTFCloned(meshAsset.url.trim()).then(model => {
-          if (!model) { mesh.visible = true; return; }
+          if (!model) { for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; } mesh.castShadow = true; return; }
           // Normalize the imported GLB's actual local geometry bounds to the
           // same dimensions used by the Studio host Part. GLB units are NOT studs.
           model.position.set(0, 0, 0);
@@ -2164,8 +2176,9 @@ const GENERATORS = {
           // Use a wrapper so centering happens in local coordinates before
           // the host's rotation is applied, just as in the Studio viewport.
           const wrapper = new THREE.Group();
-          wrapper.position.copy(mesh.position);
-          wrapper.quaternion.copy(mesh.quaternion);
+          // Child of the script-controlled Part: Position/Rotation move the GLB too.
+          wrapper.position.set(0, 0, 0);
+          wrapper.quaternion.identity();
           model.scale.copy(fittedScale);
           model.position.set(
             -sourceCenter.x * fittedScale.x,
@@ -2174,8 +2187,8 @@ const GENERATORS = {
           );
           model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
           wrapper.add(model);
-          scene.add(wrapper);
-        }).catch(err => { console.warn('[game] MeshPart GLB failed', err); mesh.visible = true; });
+          mesh.add(wrapper);
+        }).catch(err => { console.warn('[game] MeshPart GLB failed', err); for (const mat of originalMaterials) { mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; mat.needsUpdate = true; } mesh.castShadow = true; });
       }
 
       if (p.anchored !== false) {
@@ -2183,7 +2196,8 @@ const GENERATORS = {
           p.sx, p.sy, p.sz,
           p.rx || 0, p.ry || 0, p.rz || 0
         );
-        physics.addBox(p.x, p.y, p.z, aabb.sx, aabb.sy, aabb.sz);
+        mesh.userData.__physicsBox = physics.addBox(p.x, p.y, p.z, aabb.sx, aabb.sy, aabb.sz);
+        mesh.userData.__physicsWorld = physics;
       }
 
       if (Array.isArray(p.decals) && p.decals.length) {
@@ -2360,6 +2374,8 @@ class ScriptRuntime {
     this.rootGroup = new THREE.Group();
     this.rootGroup.name = 'ScriptRuntime';
     game.scene.add(this.rootGroup);
+    // Expose the same world Parts rendered by the map generator to scripts.
+    for (const worldPart of (game._worldParts || [])) this.rootGroup.attach(worldPart);
 
     this._signals = new Set();
     this._bindableEvents = new Set();
@@ -2821,7 +2837,7 @@ class ScriptRuntime {
       const fn = new AsyncFn(
         'workspace', 'game', 'Instance', 'print', 'warn', 'wait', 'spawn', 'task',
         'Vector3', 'CFrame', 'THREE', 'getPlayerPosition', 'console', 'Signal', 'Color3', 'UDim2',
-        '"use strict";\n' + source
+        '"use strict";\nreturn await (async () => {\n' + source + '\n})();'
       );
       await fn(
         api.workspace, api.game, api.Instance, api.print, api.warn,
@@ -3754,7 +3770,7 @@ class ScriptRuntime {
     });
     Object.defineProperty(wrap, 'Position', {
       get: () => ({ x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }),
-      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); this._queuePartSync(mesh); notify('Position'); } }
+      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); if (mesh.userData.__physicsBox) { const box = mesh.userData.__physicsBox; const center = box.getCenter(new THREE.Vector3()); box.translate(mesh.position.clone().sub(center)); mesh.userData.__physicsWorld?.refreshBoxes(); } this._queuePartSync(mesh); notify('Position'); } }
     });
     Object.defineProperty(wrap, 'Size', {
       get: () => {
@@ -5180,6 +5196,7 @@ class Game {
     this._setupLights();
     this._setupSky();
     this._buildWorldFromData();
+    this._worldParts = this.scene.userData.__markupiaWorldParts || [];
     this._setupPlayer();
     this._runScripts();
     this._mountPublishedGui();
