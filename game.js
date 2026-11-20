@@ -5870,7 +5870,8 @@ class Game {
     const moveZ = fz * iz + rz * ix;
 
     /* ---- aceleração linear em direção à velocidade alvo (WalkSpeed constante, sem corrida) ---- */
-    const tvx = moveX * CONFIG.walkSpeed, tvz = moveZ * CONFIG.walkSpeed;
+    const speed = this.scripts?._humanoid?.WalkSpeed ?? CONFIG.walkSpeed;
+   const tvx = moveX * speed, tvz = moveZ * speed;
     const accel = body.grounded ? (hasInput ? M.groundAccel : M.groundDecel)
                                 : (hasInput ? M.airAccel : M.airDecel);
     const dvx = tvx - v.x, dvz = tvz - v.z;
