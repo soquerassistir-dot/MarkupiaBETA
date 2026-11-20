@@ -3349,7 +3349,7 @@ const Studio={
     document.getElementById('cloud-publish').addEventListener('click',()=>openPublishModal());
     document.getElementById('cloud-new').addEventListener('click',()=>{
       if(!confirm('New game? Current work will be cleared.')) return;
-      clearWorkspaceParts();
+      resetGameContents();
       __currentGameId=null;__currentGameSlug=null;
       this._buildBaseplate();
       this.refreshExplorer();this.refreshProps();
@@ -3503,6 +3503,21 @@ function restoreLoadedScriptsAndRemotes(data){
   Studio.refreshExplorer();
   Studio.refreshProps();
 }
+function resetGameContents(){
+  // Reset every game-owned service, not just Workspace. Otherwise old Tools,
+  // Scripts, Remotes and GUI instances leak into the next project.
+  const roots=[Studio.tree.workspace,Studio.tree.server,Studio.tree.replicated,
+    Studio.tree.starterPlayer,Studio.tree.starterGui,Studio.tree.starterPack];
+  Studio.selection=[];
+  for(const root of roots){
+    if(!root)continue;
+    for(const child of [...root.children]) child.destroy();
+  }
+  __markupiaRemoteNames=[];
+  Studio._welds=[];
+  Studio.refreshExplorer();
+  Studio.refreshProps();
+}
 function clearWorkspaceParts(){
   const toRemove=[];
   const walk=inst=>{
@@ -3585,12 +3600,40 @@ function exportMPLACE(){
   a.click();
   Studio.log('Exported .mplace','success');
 }
+function restoreLoadedTools(data){
+  for(const t of (data.tools||[])) {
+    if(!t || typeof t.name!=='string')continue;
+    const tool=new Tool(Studio.tree.starterPack);
+    tool.name=t.name;tool.props.ToolTip=t.tooltip||'';tool.props.Enabled=t.enabled!==false;tool.props.RequiresHandle=t.requiresHandle!==false;tool.props.GripPosition=t.gripPosition||{x:0,y:-2.2,z:-.5};tool.props.GripRotation=t.gripRotation||{x:0,y:0,z:0};tool.props.GripScale=t.gripScale||{x:1,y:1,z:1};for(const p of (t.parts||[])){
+      const part=new Part(p.kind||'Part',tool);
+      part.name=p.name||'Handle';
+      part.props.Size={x:p.sx||.5,y:p.sy||2,z:p.sz||.5};
+      part.props.Color=p.color||'#777777';
+      part.localPos.set(Number(p.x)||0,Number(p.y)||0,Number(p.z)||0);
+      part.localRot.set(Number(p.rx)||0,Number(p.ry)||0,Number(p.rz)||0);
+      part.setRotation(part.localRot.x,part.localRot.y,part.localRot.z);
+      part.setPosition(part.localPos.x,part.localPos.y,part.localPos.z);
+      if(typeof part.setColor==='function')part.setColor(part.props.Color);
+      if(typeof part.setSize==='function')part.setSize(part.props.Size);
+      if(Array.isArray(p.assets)) for(const a of p.assets){
+        if(!['Decal','Sound','MeshPart'].includes(a.kind))continue;
+        const asset=new AssetInstance(a.kind,part);
+        asset.name=a.name||a.kind;
+        asset.props.URL=a.url||'';
+        asset.props.Face=a.face||'Front';
+        asset.props.Volume=Number.isFinite(+a.volume)?+a.volume:1;
+        asset.apply();
+      }
+    }
+  }
+
+  Studio.refreshExplorer();
+}
 async function importMPLACE(file){
   const text=await file.text();
   const data=JSON.parse(text);
   if(data.format!=='markupia-mplace') throw new Error('Invalid .mplace');
-  clearWorkspaceParts();
-  clearLoadedScriptsAndRemotes();
+  resetGameContents();
   (data.parts||[]).forEach(pd=>{
     const p=new Part(pd.kind||'Part',Studio.tree.workspace);
     p.setPosition(pd.x,pd.y,pd.z);
@@ -3621,22 +3664,7 @@ async function importMPLACE(file){
     }
   };
   rebuildGui(data.gui||[],Studio.tree.starterGui);
-  for(const t of (data.tools||[])) {
-    if(!t || typeof t.name!=='string')continue;
-    const tool=new Tool(Studio.tree.starterPack);
-    tool.name=t.name;tool.props.ToolTip=t.tooltip||'';tool.props.Enabled=t.enabled!==false;tool.props.RequiresHandle=t.requiresHandle!==false;tool.props.GripPosition=t.gripPosition||{x:0,y:-2.2,z:-.5};tool.props.GripRotation=t.gripRotation||{x:0,y:0,z:0};tool.props.GripScale=t.gripScale||{x:1,y:1,z:1};for(const p of (t.parts||[])){
-      const part=new Part(tool);
-      part.name=p.name||'Handle';
-      part.props.Size={x:p.sx||.5,y:p.sy||2,z:p.sz||.5};
-      part.props.Color=p.color||'#777777';
-      part.localPos.set(Number(p.x)||0,Number(p.y)||0,Number(p.z)||0);
-      part.localRot.set(Number(p.rx)||0,Number(p.ry)||0,Number(p.rz)||0);
-      part.setRotation(part.localRot.x,part.localRot.y,part.localRot.z);
-      part.setPosition(part.localPos.x,part.localPos.y,part.localPos.z);
-      if(typeof part.setColor==='function')part.setColor(part.props.Color);
-      if(typeof part.setSize==='function')part.setSize(part.props.Size);
-    }
-  }
+  restoreLoadedTools(data);
 
   restoreLoadedScriptsAndRemotes(data);
   Studio._mplaceName=file.name.replace(/\.mplace$/,'');
@@ -3739,8 +3767,7 @@ async function openLoadModal(){
       '<div class="load-item-meta">'+partCount+' parts · '+dateStr+'</div></div>';
     item.addEventListener('click',()=>{
       __currentGameId=g.id;__currentGameSlug=g.slug;
-      clearWorkspaceParts();
-      clearLoadedScriptsAndRemotes();
+      resetGameContents();
       (g.data&&g.data.parts||[]).forEach(pd=>{
         const p=new Part(pd.kind||'Part',Studio.tree.workspace);
         p.setPosition(pd.x,pd.y,pd.z);
@@ -3771,6 +3798,7 @@ async function openLoadModal(){
         }
       };
       rebuildGui(g.data&&g.data.gui||[],Studio.tree.starterGui);
+      restoreLoadedTools(g.data||{});
       restoreLoadedScriptsAndRemotes(g.data||{});
       cloudToast('Loaded: '+g.name);
       Studio.log('Loaded: '+g.name,'success');

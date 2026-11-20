@@ -83,9 +83,9 @@
   .logo{display:flex;align-items:center;gap:10px;font-family:'Arial Black',Arial,sans-serif;font-size:22px;font-weight:900;letter-spacing:-1px;color:#fff;text-shadow:2px 2px 0 #0a2450;cursor:pointer;flex-shrink:0;white-space:nowrap}
   .logo-img{width:38px;height:38px;border-radius:10px;background:#1f4d8f;border:3px solid #1f4d8f;object-fit:cover;display:block}
   .header-nav{display:flex;gap:2px;margin-left:10px}
-  .header-nav button{background:transparent;border:none;color:#cfe0f5;padding:6px 12px;font-size:12px;font-weight:bold;cursor:pointer;border-radius:3px;transition:.1s}
-  .header-nav button:hover{background:rgba(255,255,255,.12);color:#fff}
-  .header-nav button.active{background:rgba(255,255,255,.22);color:#fff}
+  .header-nav button,.header-nav a{background:transparent;border:none;color:#cfe0f5;padding:6px 12px;font-size:12px;font-weight:bold;cursor:pointer;border-radius:3px;transition:.1s}
+  .header-nav button:hover,.header-nav a:hover{background:rgba(255,255,255,.12);color:#fff}
+  .header-nav button.active,.header-nav a.active{background:rgba(255,255,255,.22);color:#fff}
   .header-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0}
   .header-user{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 3px;background:rgba(255,255,255,.12);border-radius:20px;cursor:pointer;transition:.1s}
   .header-user:hover{background:rgba(255,255,255,.22)}
@@ -111,6 +111,8 @@
   .sidebar-menu li button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 14px;color:#1a4a9c;background:transparent;border:none;border-left:3px solid transparent;font-size:12px;font-weight:bold;cursor:pointer;transition:.1s}
   .sidebar-menu li button:hover{background:#eef3fa;border-left-color:#4a7ab8}
   .sidebar-menu li button.active{background:#dbe7f5;border-left-color:#1f4d8f;color:#0a2450}
+  .sidebar-menu .sidebar-create-link{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 14px;color:#1a4a9c;background:transparent;border:none;border-left:3px solid transparent;font-size:12px;font-weight:bold;text-decoration:none;box-sizing:border-box}
+  .sidebar-menu .sidebar-create-link:hover{background:#eef3fa;border-left-color:#4a7ab8}
   .sidebar-menu .badge{margin-left:auto;background:#c0392b;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;font-weight:bold}
   .content{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;background:#e6e6e6;padding:16px;min-width:0}
   .page{display:none}
@@ -612,6 +614,7 @@
     <nav class="header-nav">
       <button data-nav="home" class="active">Home</button>
       <button data-nav="games">Games</button>
+      <a href="studio.html" class="create-nav-link">Create</a>
       <button data-nav="catalog">Catalog</button>
       <button data-nav="messages">Messages</button>
       <button data-nav="friends">Friends</button>
@@ -639,6 +642,7 @@
         <ul class="sidebar-menu">
           <li><button data-nav="home" class="active">Home</button></li>
           <li><button data-nav="games">Games</button></li>
+          <li><a class="sidebar-create-link" href="studio.html">Create</a></li>
           <li><button data-nav="catalog">Catalog</button></li>
           <li><button data-nav="messages">Messages <span class="badge" id="nav-dm-badge" style="display:none">0</span></button></li>
           <li><button data-nav="friends">Friends <span class="badge" id="nav-req-badge" style="display:none">0</span></button></li>
