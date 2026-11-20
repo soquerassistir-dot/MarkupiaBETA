@@ -308,7 +308,7 @@ body.bottom-collapsed .bottom-body{display:none}
         <button class="tool" id="cloud-load">Open</button>
         <button class="tool play" id="cloud-publish">Publish</button>
         <button class="tool" id="cloud-new">New</button>
-        <button class="tool" id="server-sync">Sync Server</button>
+        
         <button class="tool" id="mplace-load">⬆.mplace</button>
       </div>
     </div>
@@ -3355,7 +3355,7 @@ const Studio={
       this.refreshExplorer();this.refreshProps();
       cloudToast('New game started.');
     });
-    document.getElementById('server-sync').addEventListener('click',()=>syncServerScripts(true));
+    
     document.getElementById('mplace-load').addEventListener('click',()=>{
       const inp=document.createElement('input');
       inp.type='file';inp.accept='.mplace,application/json';
@@ -3557,7 +3557,7 @@ async function syncServerScripts(interactive=false,room=null){
   try{
     const response=await fetch('http://localhost:8000/dev/scripts',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({scripts,rigs,remoteEvents:remotes,...(room?{room}:{})})
+      body:JSON.stringify({scripts,rigs,remoteEvents:remotes,worldParts:collectWorkspaceParts(),...(room?{room}:{})})
     });
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||('HTTP '+response.status));
@@ -3569,6 +3569,26 @@ async function syncServerScripts(interactive=false,room=null){
     return false;
   }
 }
+
+// Auto-sync only when Studio is served by the local development server.
+let __markupiaSyncTimer=null;
+let __markupiaSyncLast='';
+function markupiaAutoSync(){
+  if(!['localhost','127.0.0.1','::1'].includes(location.hostname)||location.port!=='8000')return;
+  if(__markupiaSyncTimer)clearTimeout(__markupiaSyncTimer);
+  __markupiaSyncTimer=setTimeout(async()=>{
+    const payload={scripts:collectScripts(),rigs:collectRigs(),remoteEvents:collectRemoteEvents(),worldParts:collectWorkspaceParts()};
+    const signature=JSON.stringify(payload);
+    if(signature===__markupiaSyncLast)return;
+    if(await syncServerScripts(false))__markupiaSyncLast=signature;
+  },1500);
+}
+window.addEventListener('load',()=>{
+  if(!['localhost','127.0.0.1','::1'].includes(location.hostname)||location.port!=='8000')return;
+  setTimeout(markupiaAutoSync,3000);
+  // Observe Studio edits without changing the existing editor lifecycle.
+  setInterval(markupiaAutoSync,3500);
+});
 
 function exportMPLACE(){
   const data={
