@@ -959,15 +959,15 @@ class AssetInstance extends Instance{
     const dims=bounds.getSize(new THREE.Vector3());
     const center=bounds.getCenter(new THREE.Vector3());
     const size=this.parent.props.Size;
-    const ratios=[];
-    if(dims.x>1e-6)ratios.push(size.x/dims.x);
-    if(dims.y>1e-6)ratios.push(size.y/dims.y);
-    if(dims.z>1e-6)ratios.push(size.z/dims.z);
-    if(!ratios.length)return;
-    // Preserve proportions: GLBs are never stretched independently per axis.
-    const factor=Math.max(0.0001,Math.min(...ratios));
-    model.scale.setScalar(factor);
-    model.position.copy(center).multiplyScalar(-factor);
+    // Fit each axis to the host Part dimensions. These bounds were captured
+    // with the imported GLB at identity transform, not from its resized state.
+    const sx=dims.x>1e-6?size.x/dims.x:1;
+    const sy=dims.y>1e-6?size.y/dims.y:1;
+    const sz=dims.z>1e-6?size.z/dims.z:1;
+    model.scale.set(sx,sy,sz);
+    model.position.set(-center.x*sx,-center.y*sy,-center.z*sz);
+    model.updateMatrix();
+
   }
   apply(){
     if(this.className==='Decal'){
@@ -1041,19 +1041,24 @@ class Part extends Instance{
   _syncMeshAssetVisibility(){
     if(!this.mesh)return;
     const replacement=this.children.some(a=>a instanceof AssetInstance&&a.className==='MeshPart'&&a._model);
+    // The host remains selectable and is still the gizmo/physics proxy.
+    // Its geometry must not cast the huge invisible shadow.
+    this.mesh.castShadow=!replacement && this.props.CastShadow!==false;
     const mats=Array.isArray(this.mesh.material)?this.mesh.material:[this.mesh.material];
     for(const mat of mats){
       if(!mat)continue;
       if(replacement){
         if(!mat.userData)mat.userData={};
-        if(!mat.userData.markupiaOriginal)mat.userData.markupiaOriginal={transparent:mat.transparent,opacity:mat.opacity,depthWrite:mat.depthWrite};
-        mat.transparent=true;mat.opacity=0;mat.depthWrite=false;
+        if(!mat.userData.markupiaOriginal)mat.userData.markupiaOriginal={transparent:mat.transparent,opacity:mat.opacity,depthWrite:mat.depthWrite,colorWrite:mat.colorWrite};
+        mat.transparent=true;mat.opacity=0;mat.depthWrite=false;mat.colorWrite=false;
       }else if(mat.userData?.markupiaOriginal){
-        Object.assign(mat,mat.userData.markupiaOriginal);delete mat.userData.markupiaOriginal;
+        Object.assign(mat,mat.userData.markupiaOriginal);
+        delete mat.userData.markupiaOriginal;
       }
       mat.needsUpdate=true;
     }
   }
+
   _rebuildDecals(){
     if(this._decalMeshes&&this.mesh){
       for(const dm of this._decalMeshes){
