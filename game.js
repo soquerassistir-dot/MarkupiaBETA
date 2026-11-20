@@ -3812,6 +3812,35 @@ class ScriptRuntime {
         );
         this._queuePartSync(mesh); notify('Rotation');
       }
+       
+const box = mesh.userData.__physicsBox;
+
+if (box) {
+    const size = mesh.geometry.parameters;
+
+    const rotated = computeRotatedAABB(
+        size.width,
+        size.height,
+        size.depth,
+        THREE.MathUtils.radToDeg(mesh.rotation.x),
+        THREE.MathUtils.radToDeg(mesh.rotation.y),
+        THREE.MathUtils.radToDeg(mesh.rotation.z)
+    );
+
+    box.min.set(
+        mesh.position.x - rotated.sx / 2,
+        mesh.position.y - rotated.sy / 2,
+        mesh.position.z - rotated.sz / 2
+    );
+
+    box.max.set(
+        mesh.position.x + rotated.sx / 2,
+        mesh.position.y + rotated.sy / 2,
+        mesh.position.z + rotated.sz / 2
+    );
+
+    mesh.userData.__physicsWorld?.refreshBoxes();
+}
     });
     Object.defineProperty(wrap, 'Color', {
       get: () => '#' + mesh.material.color.getHexString(),
