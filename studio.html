@@ -263,6 +263,11 @@ body.bottom-collapsed .bottom-body{display:none}
 .ic-RemoteEvent{color:#cc7890!important;}
 .ic-Tool{color:#bd874e!important;}
 .ic-ScreenGui,.ic-Frame,.ic-TextLabel,.ic-TextButton{color:#549bc2!important;}
+
+/* 9.4 Explorer pointer drag visual feedback */
+.explorer-drag-ghost{position:fixed;z-index:999999;pointer-events:none;background:#dcecff;border:1px solid #4384c6;border-radius:5px;padding:5px 11px;color:#173b60;font:12px Arial,sans-serif;box-shadow:0 4px 14px #0003;white-space:nowrap}
+.explorer-pointer-dragging,.explorer-pointer-dragging *{cursor:grabbing!important;user-select:none!important}
+.side.explorer .tree-node.drag-over{background:#a7d7ff!important;outline:2px solid #2478be!important}
 </style>
 <style id="markupia-asset-import-style">
 #asset-import-btn{background:#e7f1ff;color:#194a7a;border:1px solid #9ab9da;border-radius:4px;padding:6px 10px;cursor:pointer;font-weight:700}
@@ -2002,12 +2007,13 @@ const Studio={
     this.scene.add(this.gizmo);
   },
 
+  // Find Explorer nodes by their stable instance ID, including collapsed branches.
   refreshExplorer(){
     const tree=document.getElementById('tree');
     tree.innerHTML='';
     const render=(inst,depth,container)=>{
       const el=document.createElement('div');
-      el.className='tree-node';el.draggable=true;el.dataset.id=inst.id;
+      el.className='tree-node';el.draggable=false;el.dataset.id=inst.id;
       if(this.selection.includes(inst)) el.classList.add('selected');
       el.style.paddingLeft=(6+depth*11)+'px';
       const caret=document.createElement('span');
@@ -2040,6 +2046,66 @@ const Studio={
         this._showContextMenu(e.clientX,e.clientY);
       });
 
+      // Pointer-based Explorer reparenting: works independently of HTML5 drag-and-drop.
+      // Keep the native handlers below as a fallback for keyboard/desktop browsers.
+      el.addEventListener('pointerdown',e=>{
+        if(e.button!==0 || e.target.closest('.tree-add') || e.target.closest('.tree-caret')) return;
+        if(e.pointerType==='mouse' && e.detail>1) return;
+        const startX=e.clientX,startY=e.clientY;
+        let active=false,ghost=null,target=null;
+        const clearTarget=()=>{document.querySelectorAll('.tree-node.drag-over').forEach(n=>n.classList.remove('drag-over'));};
+        const cleanup=()=>{
+          window.removeEventListener('pointermove',move,true);
+          window.removeEventListener('pointerup',up,true);
+          window.removeEventListener('pointercancel',cancel,true);
+          clearTarget();if(ghost)ghost.remove();
+          document.body.classList.remove('explorer-pointer-dragging');
+          this._draggingInst=null;
+        };
+        const getTarget=(x,y)=>{
+          const hit=document.elementFromPoint(x,y);
+          const row=hit?.closest('.tree-node');
+          if(row && document.getElementById('tree').contains(row)) return row;
+          return hit?.closest('#tree') ? 'workspace' : null;
+        };
+        const move=ev=>{
+          if(!active && Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
+          if(!active){
+            active=true;this._draggingInst=inst;
+            document.body.classList.add('explorer-pointer-dragging');
+            ghost=document.createElement('div');ghost.className='explorer-drag-ghost';
+            ghost.textContent=inst.name;document.body.appendChild(ghost);
+          }
+          ghost.style.left=(ev.clientX+13)+'px';ghost.style.top=(ev.clientY+13)+'px';
+          clearTarget();target=getTarget(ev.clientX,ev.clientY);
+          if(target && target!=='workspace'){
+            const dst=this._findById?.(target.dataset.id) || findExplorerInstance(this.tree.game,target.dataset.id);
+            let par=dst,invalid=false;
+            while(par){if(par===inst){invalid=true;break;}par=par.parent;}
+            if(invalid || inst===this.tree.game)target=null;
+            else target.classList.add('drag-over');
+          }
+        };
+        const up=ev=>{
+          if(!active){cleanup();return;}
+          const dest=getTarget(ev.clientX,ev.clientY);
+          let parent=null;
+          if(dest==='workspace')parent=this.tree.workspace;
+          else if(dest)parent=findExplorerInstance(this.tree.game,dest.dataset.id);
+          let check=parent;
+          while(check){if(check===inst){parent=null;break;}check=check.parent;}
+          if(parent && parent!==inst.parent && inst!==this.tree.game && inst!==this.tree.workspace){
+            try{inst.setParent(parent);this.selection=[inst];this.refreshExplorer();this.refreshProps();
+              this.log('Moved "'+inst.name+'" → "'+parent.name+'"','action');}
+            catch(err){this.log('Explorer move failed: '+err.message,'error');}
+          }
+          cleanup();
+        };
+        const cancel=()=>cleanup();
+        window.addEventListener('pointermove',move,true);
+        window.addEventListener('pointerup',up,true);
+        window.addEventListener('pointercancel',cancel,true);
+      });
       el.addEventListener('dragstart',e=>{
         e.stopPropagation();
         if(!this.selection.includes(inst)) this.selection=[inst];
@@ -4017,6 +4083,11 @@ function setupAssetURLImporter(){
 
 }
 
+function findExplorerInstance(root,id){
+  if(String(root.id)===String(id))return root;
+  for(const child of root.children||[]){const found=findExplorerInstance(child,id);if(found)return found;}
+  return null;
+}
 (async function boot(){
   const ok=await requireLogin();
   if(!ok) return;
