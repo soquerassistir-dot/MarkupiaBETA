@@ -935,21 +935,39 @@ class AssetInstance extends Instance{
   _fitModelToHost(){
     if(!this._model || !(this.parent instanceof Part))return;
     const model=this._model;
-    model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.set(1,1,1);
-    model.updateMatrixWorld(true);
-    const box=new THREE.Box3().setFromObject(model);
-    if(box.isEmpty())return;
-    const dimensions=box.getSize(new THREE.Vector3());
-    const center=box.getCenter(new THREE.Vector3());
+    // Measure only once in the model's own coordinate system. Never measure the
+    // already transformed GLB: doing so compounds scales and causes snapping.
+    if(!this._sourceBounds){
+      model.position.set(0,0,0);
+      model.rotation.set(0,0,0);
+      model.scale.set(1,1,1);
+      model.updateMatrixWorld(true);
+      const inverseHost=this.parent.mesh.matrixWorld.clone().invert();
+      const bounds=new THREE.Box3();
+      model.traverse(node=>{
+        if(!node.isMesh||!node.geometry)return;
+        if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+        if(!node.geometry.boundingBox)return;
+        const local=node.geometry.boundingBox.clone();
+        local.applyMatrix4(inverseHost.clone().multiply(node.matrixWorld));
+        bounds.union(local);
+      });
+      if(bounds.isEmpty())return;
+      this._sourceBounds=bounds;
+    }
+    const bounds=this._sourceBounds;
+    const dims=bounds.getSize(new THREE.Vector3());
+    const center=bounds.getCenter(new THREE.Vector3());
     const size=this.parent.props.Size;
-    const factor=new THREE.Vector3(
-      dimensions.x>1e-6?size.x/dimensions.x:1,
-      dimensions.y>1e-6?size.y/dimensions.y:1,
-      dimensions.z>1e-6?size.z/dimensions.z:1
-    );
-    // A GLB replaces the host Part and follows its Size, without modifying the saved source mesh.
-    model.scale.copy(factor);
-    model.position.set(-center.x*factor.x,-center.y*factor.y,-center.z*factor.z);
+    const ratios=[];
+    if(dims.x>1e-6)ratios.push(size.x/dims.x);
+    if(dims.y>1e-6)ratios.push(size.y/dims.y);
+    if(dims.z>1e-6)ratios.push(size.z/dims.z);
+    if(!ratios.length)return;
+    // Preserve proportions: GLBs are never stretched independently per axis.
+    const factor=Math.max(0.0001,Math.min(...ratios));
+    model.scale.setScalar(factor);
+    model.position.copy(center).multiplyScalar(-factor);
   }
   apply(){
     if(this.className==='Decal'){
@@ -962,6 +980,7 @@ class AssetInstance extends Instance{
     }else if(this.className==='MeshPart'){
       this._loadToken=(this._loadToken||0)+1;
       if(this._model){this._model.parent?.remove(this._model);this._model=null;}
+      this._sourceBounds=null;
       const host=this.parent instanceof Part?this.parent:null;
       if(host)host._syncMeshAssetVisibility();
       if(!this.props.URL)return;
@@ -2042,18 +2061,22 @@ const Studio={
     this.gizmo.setMode('translate');this.gizmo.setSize(.9);
     this.gizmo.addEventListener('dragging-changed',e=>{
       this.controls.enabled=!e.value;
+      if(e.value && this.gizmo.mode==='scale' && this.gizmo.object?.userData.instance instanceof Part){
+        this._scaleDragStart=this.gizmo.object.userData.instance.props.Size.clone();
+      }
       if(!e.value){
         const obj=this.gizmo.object;
         if(obj&&obj.userData.instance){
           const inst=obj.userData.instance;
           if(inst instanceof Part&&this.gizmo.mode==='scale'){
             const ns=new THREE.Vector3(
-              inst.props.Size.x*obj.scale.x,
-              inst.props.Size.y*obj.scale.y,
-              inst.props.Size.z*obj.scale.z);
+              (this._scaleDragStart||inst.props.Size).x*obj.scale.x,
+              (this._scaleDragStart||inst.props.Size).y*obj.scale.y,
+              (this._scaleDragStart||inst.props.Size).z*obj.scale.z);
             ns.x=Math.max(.05,ns.x);ns.y=Math.max(.05,ns.y);ns.z=Math.max(.05,ns.z);
             obj.scale.set(1,1,1);
             inst.setSize(ns.x,ns.y,ns.z);
+            this._scaleDragStart=null;
             this.refreshProps();
           }
         }
