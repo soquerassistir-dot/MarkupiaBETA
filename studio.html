@@ -3575,12 +3575,13 @@ let __markupiaSyncTimer=null;
 let __markupiaSyncLast='';
 function markupiaAutoSync(){
   if(!['localhost','127.0.0.1','::1'].includes(location.hostname)||location.port!=='8000')return;
+  if(!__currentGameSlug)return;
   if(__markupiaSyncTimer)clearTimeout(__markupiaSyncTimer);
   __markupiaSyncTimer=setTimeout(async()=>{
     const payload={scripts:collectScripts(),rigs:collectRigs(),remoteEvents:collectRemoteEvents(),worldParts:collectWorkspaceParts()};
     const signature=JSON.stringify(payload);
     if(signature===__markupiaSyncLast)return;
-    if(await syncServerScripts(false))__markupiaSyncLast=signature;
+    if(await syncServerScripts(false,__currentGameSlug))__markupiaSyncLast=signature;
   },1500);
 }
 window.addEventListener('load',()=>{
@@ -3674,6 +3675,7 @@ async function saveGame(){
   if(error){cloudToast('Error: '+error.message,'#c0392b');return;}
   cloudToast('Saved!');
   Studio.log('Game saved.','success');
+  if(__currentGameSlug)await syncServerScripts(false,__currentGameSlug);
 }
 function openPublishModal(){
   if(__currentGameId){
@@ -3730,6 +3732,7 @@ async function doPublish(){
       cloudToast('Game updated.');
     }
     closePublish();
+    if(__currentGameSlug)await syncServerScripts(false,__currentGameSlug);
   }catch(e){
     cloudToast('Error: '+e.message,'#c0392b');
   }finally{
