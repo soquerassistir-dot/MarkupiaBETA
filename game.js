@@ -3263,8 +3263,9 @@ class ScriptRuntime {
       },
       CreateTrack(animation){
         if(!animation||!Array.isArray(animation.keyframes))throw new Error('Invalid animation');
-        const track={Name:animation.name||'Animation',Length:Number(animation.duration)||2,IsPlaying:false,TimePosition:0,Looped:false,Speed:1,_frames:animation.keyframes,_raf:0,_last:0,
-          Play(){if(this.IsPlaying)return;const character=game.player;this._originalPose={};if(character){const joints={LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup};for(const [name,obj] of Object.entries(joints))if(obj)this._originalPose[name]={q:obj.quaternion.clone(),p:obj.position.clone()};}this.IsPlaying=true;this._last=performance.now();const run=now=>{if(!this.IsPlaying)return;this.TimePosition+=(now-this._last)/1000*this.Speed;this._last=now;if(this.TimePosition>=this.Length){if(this.Looped)this.TimePosition%=this.Length;else{this.Stop();return;}}animationService._apply(this._frames,this.TimePosition);this._raf=requestAnimationFrame(run);};this._raf=requestAnimationFrame(run);},
+        const lastKeyTime=Math.max(0,...animation.keyframes.map(f=>Number(f?.time)||0));
+        const track={Name:animation.name||'Animation',Length:Math.max(0.01,lastKeyTime),IsPlaying:false,TimePosition:0,Looped:false,Speed:1,_frames:animation.keyframes,_raf:0,_last:0,
+          Play(){if(this.IsPlaying)return;const character=game.player;this._originalPose={};if(character){const joints={LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup};for(const [name,obj] of Object.entries(joints))if(obj)this._originalPose[name]={q:obj.quaternion.clone(),p:obj.position.clone()};}this.TimePosition=0;this.IsPlaying=true;this._last=performance.now();animationService._apply(this._frames,0);const run=now=>{if(!this.IsPlaying)return;this.TimePosition+=(now-this._last)/1000*this.Speed;this._last=now;if(this.TimePosition>=this.Length){if(this.Looped)this.TimePosition%=this.Length;else{this.Stop();return;}}animationService._apply(this._frames,this.TimePosition);this._raf=requestAnimationFrame(run);};this._raf=requestAnimationFrame(run);},
           Stop(){this.IsPlaying=false;cancelAnimationFrame(this._raf);this.TimePosition=0;const character=game.player;const joints=character?{LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup}:{};for(const [name,pose] of Object.entries(this._originalPose||{}))if(joints[name]){joints[name].quaternion.copy(pose.q);joints[name].position.copy(pose.p);}this._originalPose={};},
           AdjustSpeed(speed){const n=Number(speed);if(Number.isFinite(n)&&n>0)this.Speed=n;}
         };return track;
@@ -3283,7 +3284,13 @@ class ScriptRuntime {
           const q=new THREE.Quaternion(...a.joints[name].q).slerp(new THREE.Quaternion(...b.joints[name].q),k);
           obj.quaternion.copy(q);
           const pa=a.joints[name].p,pb=b.joints[name].p;
-          if(Array.isArray(pa)&&pa.length===3&&Array.isArray(pb)&&pb.length===3){obj.position.set(...pa).lerp(new THREE.Vector3(...pb),k);}
+          if(Array.isArray(pa)&&pa.length===3&&Array.isArray(pb)&&pb.length===3){const center=new THREE.Vector3(...pa).lerp(new THREE.Vector3(...pb),k);
+            // Studio keys use part centers; player arms/legs use top-edge pivots.
+            // Convert the authored center to the actual animated joint pivot.
+            if(name==='LeftArm'||name==='RightArm'||name==='LeftLeg'||name==='RightLeg'){
+              center.add(new THREE.Vector3(0,1,0).applyQuaternion(q));
+            }
+            obj.position.copy(center);}
         }
       }
     };

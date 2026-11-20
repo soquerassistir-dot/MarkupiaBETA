@@ -3992,7 +3992,15 @@ function openAnimationEditor(sourceRig){
   const rig=sourceRig;
   const names=['Torso','Head','LeftArm','RightArm','LeftLeg','RightLeg'].filter(n=>rig.parts[n]);
   const meshes=Object.fromEntries(names.map(n=>[n,rig.parts[n].mesh]));
-  const original=Object.fromEntries(names.map(n=>[n,{p:meshes[n].position.toArray(),q:meshes[n].quaternion.toArray()}]));
+  // A pose neutra pertence ao rig, nao a ultima pose deixada pelo editor.
+  // Preserve os keyframes publicados, mas nunca use a pose editada como descanso.
+  if(!rig._markupiaNeutralPose){
+    const neutral={Torso:[0,3,0],Head:[0,4.625,0],LeftArm:[-1.5,3,0],RightArm:[1.5,3,0],LeftLeg:[-.5,1,0],RightLeg:[.5,1,0]};
+    rig._markupiaNeutralPose=Object.fromEntries(names.map(n=>[n,{p:neutral[n]||meshes[n].position.toArray(),q:[0,0,0,1]}]));
+  }
+  const original=JSON.parse(JSON.stringify(rig._markupiaNeutralPose));
+  for(const n of names){meshes[n].position.fromArray(original[n].p);meshes[n].quaternion.fromArray(original[n].q);}
+
   const clone=x=>JSON.parse(JSON.stringify(x));
   const pose=()=>Object.fromEntries(names.map(n=>[n,{p:meshes[n].position.toArray(),q:meshes[n].quaternion.toArray()}]));
   const restore=()=>apply(original);
@@ -4053,7 +4061,7 @@ function openAnimationEditor(sourceRig){
     if(entries.length){list.replaceChildren();for(const entry of entries){const b=document.createElement('button');b.textContent=entry.name+(entry.id?' (#'+entry.id+')':' (Local)');b.style.cssText='display:block;width:100%;padding:12px;margin:5px 0;text-align:left;background:#edf5ff;border:1px solid #9bb9db;border-radius:5px;cursor:pointer';b.onclick=()=>{if(frames.length&&!confirm('Open this animation? Unsaved edits are stored locally.'))return;loadingAnimation=true;restore();animationName=entry.name;duration=Math.max(.1,Number(entry.data.duration)||2);publishedId=entry.id||null;frames=clone(entry.data.keyframes||initialFrames());if(!frames.some(f=>Math.abs(f.time)<.005)){frames.push(initialFrames()[0]);frames.sort((a,b)=>a.time-b.time);}history=[];$('anim-name').value=animationName;$('anim-length').value=duration;loadingAnimation=false;save();setTime(0);drawTracks();modal.remove();};list.appendChild(b);}}else if(!list.children.length)list.textContent='No animations found.';
   }
   $('anim-rows').addEventListener('pointerdown',e=>{if(e.target.classList.contains('anim-key'))return;const row=e.target.closest('.anim-row');if(!row)return;const r=row.getBoundingClientRect();playing=false;setTime((e.clientX-r.left)/r.width*duration);});
-  const tick=now=>{if(!markupiaAnimationSession)return;if(!rig.parent||!rig.threeGroup?.parent||rig._destroyed||rig.destroyed){close();return;}if(playing){time+=(now-last)/1000;if(time>duration)time=0;setTime(time);}last=now;raf=requestAnimationFrame(tick);};
+  const tick=now=>{if(!markupiaAnimationSession)return;if(!rig.parent||!rig.threeGroup?.parent||rig._destroyed||rig.destroyed){close();return;}if(playing){const end=Math.max(0,...frames.map(f=>Number(f.time)||0));time+=(now-last)/1000;if(time>=end){time=end;playing=false;$('anim-play').textContent='Play';}setTime(time);}last=now;raf=requestAnimationFrame(tick);};
   function close(){clearTimeout(autoTimer);cancelAnimationFrame(raf);playing=false;restore();gizmo.removeEventListener('objectChange',onObject);gizmo.removeEventListener('dragging-changed',onDrag);window.removeEventListener('keydown',onKey);Studio._attachGizmo=oldAttach;markupiaAnimationSession=null;root.remove();gizmo.detach();Studio.selection=[rig];Studio._attachGizmo();Studio.refreshProps();selectMarkupiaBottomTab('output');showMarkupiaDocument('viewport');dock.replaceChildren();}
   root.__closeAnimation=close;
   if(saved[animationName]){frames=clone(saved[animationName].keyframes||[]);duration=saved[animationName].duration||2;publishedId=saved[animationName].publishedId||null;$('anim-length').value=duration;}else{frames=initialFrames();save();}
@@ -4148,8 +4156,7 @@ function installAnimationEditorButton(){
       return;
     }
     if(markupiaAnimationSession){
-      markupiaAnimationSession.style.display='flex';
-      selectMarkupiaBottomTab('animation');
+      markupiaAnimationSession.__closeAnimation();
       return;
     }
     openAnimationEditor(rig);
