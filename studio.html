@@ -241,6 +241,28 @@ body.bottom-collapsed .bottom-body{display:none}
 .ic-Sphere{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNyAxMiAzbDggNHYxMGwtOCA0LTgtNFY3em0wIDAgOCA0IDgtNE0xMiAxMXYxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");color:#66788b;}
 .ic-CornerWedge{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNyAxMiAzbDggNHYxMGwtOCA0LTgtNFY3em0wIDAgOCA0IDgtNE0xMiAxMXYxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");color:#66788b;}
 .ic-Wedge{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNyAxMiAzbDggNHYxMGwtOCA0LTgtNFY3em0wIDAgOCA0IDgtNE0xMiAxMXYxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");color:#66788b;}
+
+/* 9.3: restore Explorer drag/drop feedback and distinctive service icon colors. */
+.side.explorer .tree-node{cursor:grab;}
+.side.explorer .tree-node:active{cursor:grabbing;}
+.side.explorer .tree-node.drag-over{background:#c9e5ff!important;outline:1px solid #2678bd;}
+.side.explorer .tree-icon{border:0!important;opacity:1!important;}
+.ic-ReplicatedStorage{color:#2b9d8f!important;}
+.ic-ServerScriptService{color:#4d83c8!important;}
+.ic-StarterPlayer{color:#9b6bd1!important;}
+.ic-StarterGui{color:#2c9ac1!important;}
+.ic-StarterPack{color:#d99738!important;}
+.ic-Part,.ic-Cylinder,.ic-Sphere,.ic-CornerWedge,.ic-Wedge,.ic-Baseplate{color:#7a889a!important;}
+.ic-Workspace{color:#37a66d!important;}
+.ic-Lighting{color:#e0ae28!important;}
+.ic-Folder{color:#d2a345!important;}
+.ic-Script,.ic-LocalScript{color:#45a872!important;}
+.ic-Decal{color:#b76ac0!important;}
+.ic-Sound{color:#d58b31!important;}
+.ic-MeshPart{color:#4b91d2!important;}
+.ic-RemoteEvent{color:#cc7890!important;}
+.ic-Tool{color:#bd874e!important;}
+.ic-ScreenGui,.ic-Frame,.ic-TextLabel,.ic-TextButton{color:#549bc2!important;}
 </style>
 <style id="markupia-asset-import-style">
 #asset-import-btn{background:#e7f1ff;color:#194a7a;border:1px solid #9ab9da;border-radius:4px;padding:6px 10px;cursor:pointer;font-weight:700}
@@ -2021,7 +2043,7 @@ const Studio={
       el.addEventListener('dragstart',e=>{
         e.stopPropagation();
         if(!this.selection.includes(inst)) this.selection=[inst];
-        e.dataTransfer.setData('text/plain','');
+        e.dataTransfer.setData('text/plain',String(inst.id));
         e.dataTransfer.effectAllowed='move';
         el.classList.add('dragging');
         this._draggingInst=inst;
@@ -2045,7 +2067,7 @@ const Studio={
         const drag=this._draggingInst;
         if(!drag) return;
         let p=inst;while(p){if(p===drag) return;p=p.parent;}
-        if(inst===this.tree.game) return;
+        if(drag===this.tree.game || drag===inst || !inst) return;
         drag.setParent(inst);
         this.log('Moved "'+drag.name+'" → "'+inst.name+'"','action');
         this.refreshExplorer();
@@ -2058,6 +2080,18 @@ const Studio={
         container.appendChild(cc);
         inst.children.forEach(c=>render(c,depth+1,cc));
       }
+    };
+    // Drop on empty Explorer area to return an object to Workspace.
+    tree.ondragover=e=>{if(this._draggingInst){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+    tree.ondrop=e=>{
+      if(e.target.closest('.tree-node')) return;
+      e.preventDefault();
+      const drag=this._draggingInst;
+      if(drag && drag!==this.tree.game && drag!==this.tree.workspace){
+        drag.setParent(this.tree.workspace);
+        this.log('Moved "'+drag.name+'" → Workspace','action');
+      }
+      this._draggingInst=null;
     };
     render(this.tree.game,0,tree);
     document.getElementById('exp-count').textContent=this._countAll(this.tree.game);
