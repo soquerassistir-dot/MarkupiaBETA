@@ -2581,10 +2581,26 @@ class ScriptRuntime {
     mesh.scale.set(...vec(part.size,1,100).map(v=>Math.max(.05,Math.abs(v))));
     const rot=vec(part.rotation,0,360);
     mesh.rotation.set(...rot.map(v=>THREE.MathUtils.degToRad(v)));
+    if (part.projectile === true && typeof part.meshUrl === 'string' && /^https:\/\//.test(part.meshUrl) && mesh.userData.knifeMeshUrl !== part.meshUrl) {
+      mesh.userData.knifeMeshUrl = part.meshUrl;
+      loadGLTFCloned(part.meshUrl).then(model => {
+        if (this._serverWorldParts?.get(part.name) !== mesh || mesh.userData.knifeMeshUrl !== part.meshUrl) return;
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const wrapper = new THREE.Group();
+        wrapper.scale.set(1/Math.max(size.x,.01),1/Math.max(size.y,.01),1/Math.max(size.z,.01));
+        model.position.sub(center);
+        wrapper.add(model);
+        mesh.add(wrapper);
+        mesh.material.visible = false;
+      }).catch(err=>console.warn('[KnifeThrow] GLB failed',err));
+    }
     if(typeof part.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(part.color))mesh.material.color.set(part.color);
     mesh.material.opacity=1-Math.max(0,Math.min(1,Number(part.transparency)||0));
     mesh.material.transparent=mesh.material.opacity<1;
-    mesh.userData.serverCanCollide=part.canCollide!==false;
+    mesh.userData.serverCanCollide=part.projectile !== true && part.canCollide!==false;
     this._rebuildServerWorldColliders();
   }
 
@@ -2698,6 +2714,7 @@ class ScriptRuntime {
     this._toolClickHandler = e => {
       if (!this.running || e.button !== 0 || e.target !== this.game.canvas) return;
       this._equippedTool?.Activate();
+      if (this._equippedTool?.Name === 'Knife') this.game.network?.sendRemote('KnifeAction', {action:'slash',tool:'Knife'});
     };
     this.game.canvas.addEventListener('click', this._toolClickHandler);
 
@@ -2705,6 +2722,13 @@ class ScriptRuntime {
       if (!this.running || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       const focused = document.activeElement;
       if (/INPUT|TEXTAREA|SELECT/.test(focused?.tagName || '') || focused?.isContentEditable) return;
+      if (e.code === 'KeyE' && this._equippedTool?.Name === 'Knife') {
+        e.preventDefault();
+        const direction = new THREE.Vector3();
+        this.game.camera.getWorldDirection(direction);
+        this.game.network?.sendRemote('KnifeAction', {action:'throw',tool:'Knife',direction:{x:direction.x,y:direction.y,z:direction.z}});
+        return;
+      }
       const index = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
       if (index >= 0 && this._tools[index]) {
         e.preventDefault();
@@ -2880,11 +2904,11 @@ class ScriptRuntime {
         if (!rt.running || !tool.Enabled || !rt._tools.includes(tool)) return false;
         if (rt._equippedTool === tool) return true;
         if (rt._equippedTool) rt._equippedTool.Unequip();
-        rt._equippedTool = tool; if(rt.game.player)rt.game.player._markupiaToolEquipped=true; rt._attachToolHandle(tool); emit(signals.Equipped); rt._refreshToolHotbar(); return true;
+        rt._equippedTool = tool; if(rt.game.player)rt.game.player._markupiaToolEquipped=true; rt._attachToolHandle(tool); if(tool.Name==='Knife')rt._sendServerToolAction('Knife','equip'); emit(signals.Equipped); rt._refreshToolHotbar(); return true;
       },
       Unequip() {
         if (rt._equippedTool !== tool) return false;
-        rt._equippedTool = null; if(rt.game.player)rt.game.player._markupiaToolEquipped=false; rt._detachToolHandle(); emit(signals.Unequipped); rt._refreshToolHotbar(); return true;
+        rt._equippedTool = null; if(rt.game.player)rt.game.player._markupiaToolEquipped=false; rt._detachToolHandle(); if(tool.Name==='Knife')rt._sendServerToolAction('Knife','unequip'); emit(signals.Unequipped); rt._refreshToolHotbar(); return true;
       },
       Activate() {
         if (!rt.running || !tool.Enabled || rt._equippedTool !== tool) return false;
