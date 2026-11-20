@@ -2687,7 +2687,7 @@ const Studio={
     const stamp=Date.now(),rand=Math.random().toString(36).slice(2,8);
     const previewKey='markupia_preview_'+stamp+'_'+rand;
     const slug='preview-'+stamp+'-'+rand;
-    const payload={parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
+    const payload={schemaVersion:2,parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
     try{localStorage.setItem(previewKey,JSON.stringify({name:__currentGameSlug||('Studio Test '+new Date().toLocaleTimeString()),data:payload,created_at:stamp}));}
     catch(e){this.log('Cannot start Play: '+e.message,'error');return;}
     const url=new URL('game.html',window.location.href);
@@ -3454,7 +3454,7 @@ function manageRemoteEvents(){
 function collectScripts(){
   const out=[];
   const walk=inst=>{
-    if(inst instanceof Script) out.push({name:inst.name,source:inst.props.Source,enabled:inst.props.Enabled!==false,className:inst.className,parent:inst.parent?.className==='Rig'?'Rig:'+inst.parent.name:(inst.parent?.className||'ServerScriptService')});
+    if(inst instanceof Script) out.push({name:inst.name,source:inst.props.Source,enabled:inst.props.Enabled!==false,className:inst.className,parent:inst.parent?.className==='Rig'?'Rig:'+inst.parent.name:(inst.parent?.className==='Tool'?'Tool:'+inst.parent.name:(inst.parent?.className||'ServerScriptService'))});
     inst.children.forEach(walk);
   };
   walk(Studio.tree.game);
@@ -3493,7 +3493,8 @@ function restoreLoadedScriptsAndRemotes(data){
   for(const sd of (Array.isArray(data?.scripts)?data.scripts:[])){
     if(!sd||typeof sd!=='object')continue;
     const rigParent=typeof sd.parent==='string'&&sd.parent.startsWith('Rig:')?(()=>{const name=sd.parent.slice(4);const all=[];const visit=o=>{if(o instanceof Rig)all.push(o);o.children.forEach(visit);};visit(Studio.tree.workspace);return all.find(r=>r.name===name);})():null;
-    const parent=rigParent||roots[sd.parent]||((sd.className==='LocalScript')?Studio.tree.starterPlayer:Studio.tree.server);
+    const toolParent=typeof sd.parent==='string'&&sd.parent.startsWith('Tool:')?(()=>{const name=sd.parent.slice(5);const all=[];const visit=o=>{if(o instanceof Tool)all.push(o);o.children.forEach(visit);};visit(Studio.tree.starterPack);return all.find(t=>t.name===name);})():null;
+    const parent=rigParent||toolParent||roots[sd.parent]||((sd.className==='LocalScript')?Studio.tree.starterPlayer:Studio.tree.server);
     const script=new Script(parent);
     script.className=sd.className==='LocalScript'?'LocalScript':'Script';
     script.name=typeof sd.name==='string'?sd.name:script.className;
@@ -3677,7 +3678,7 @@ async function saveGame(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){cloudToast('Log in first','#c0392b');return;}
   if(!__currentGameId){cloudToast('Use Publish to create a new game','#c0392b');openPublishModal();return;}
-  const payload={parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
+  const payload={schemaVersion:2,parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
   const {error}=await sb.from('games').update({data:payload}).eq('id',__currentGameId);
   if(error){cloudToast('Error: '+error.message,'#c0392b');return;}
   cloudToast('Saved!');
@@ -3715,7 +3716,7 @@ async function doPublish(){
   const btn=document.getElementById('publish-confirm');
   btn.disabled=true;
   try{
-    const payload={parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
+    const payload={schemaVersion:2,parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()};
     if(!__currentGameId){
       const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Math.random().toString(36).slice(2,6);
       const {data:prof}=await sb.from('profiles').select('username').eq('id',session.user.id).single();

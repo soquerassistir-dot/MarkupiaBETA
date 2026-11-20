@@ -2863,9 +2863,9 @@ class ScriptRuntime {
       if (index !== -1) this._tools.splice(index, 1);
     }
     for (const [name, data] of incoming) {
-      let tool = this._tools.find(t => t._serverOwned && t.Name === name);
-      if (!tool) {
-        tool = this._createTool(name, data);
+      let tool = this._tools.find(t => t.Name === name);
+      if (!tool) tool = this._createTool(name, data);
+      if (!tool._serverOwned) {
         tool._serverOwned = true;
         const equip = tool.Equip.bind(tool);
         const unequip = tool.Unequip.bind(tool);
@@ -2877,7 +2877,7 @@ class ScriptRuntime {
       tool.ToolTip = String(data.tooltip || '');
       tool.Enabled = data.enabled !== false;
       tool.RequiresHandle = data.requiresHandle !== false;
-      tool.Parts = Array.isArray(data.parts) ? data.parts : [];
+      if (!tool.Parts?.length) tool.Parts = Array.isArray(data.parts) ? data.parts : [];
     }
     const desired = this._tools.find(t => t._serverOwned && t.Name === message.equipped) || null;
     if (this._equippedTool !== desired && (this._equippedTool?._serverOwned || desired)) {
@@ -4387,26 +4387,25 @@ class Network {
   }
 
   async _sendJoin() {
+    // Neon Auth's BetterAuth session.token is NOT the Data API JWT.
+    // Use the same JWT the Neon SDK attaches to authenticated queries.
     let token = null;
     try {
-      const { data } = await sb.auth.getSession();
-      token = (data && data.session) ? data.session.access_token : null;
+      token = await sb.auth.getAccessToken();
     } catch (e) {
-      console.warn('[network] getSession falhou', e);
+      console.warn('[network] Neon JWT unavailable:', e?.message || e);
     }
-
-    if (!token) {
-      this.accessToken = null;
-      this._send({
-        type: 'join',
-        name: this.username,
-        avatar_colors: this.avatar_colors,
-        equipped_items: this.equipped_items || {},
-        game: this.room,
-      });
-      return;
-    }
-
+    if (!this.connected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    // A Neon JWT is a real authenticated credential. Never expose it over
+    // an unencrypted remote WebSocket (ws://); WSS or local testing only.
+    try {
+      const wsUrl = new URL(this.ws.url);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(wsUrl.hostname);
+      if (wsUrl.protocol !== 'wss:' && !local) {
+        if (token) console.warn('[network] Refusing to transmit Neon JWT over insecure remote ws:// connection');
+        token = null;
+      }
+    } catch { token = null; }
     this.accessToken = token;
     this._send({
       type: 'join',
@@ -4414,7 +4413,7 @@ class Network {
       avatar_colors: this.avatar_colors,
       equipped_items: this.equipped_items || {},
       game: this.room,
-      access_token: token,
+      ...(token ? { access_token: token } : {})
     });
   }
 
@@ -4515,6 +4514,16 @@ class Network {
         break;
       case 'gui_snapshot':
         markupiaServerGuiRender(msg.nodes, this);
+        break;
+      case 'script_status':
+        if (msg.ok) {
+          console.log('[server scripts] ready:', msg.room, msg.scripts, 'script(s)');
+          window.dispatchEvent(new CustomEvent('markupia:scripts-ready', { detail: { room: msg.room, scripts: msg.scripts } }));
+        } else {
+          console.error('[server scripts] failed:', msg.room, msg.error);
+          this.game.chat?.addMessage('SYSTEM', 'Game scripts unavailable: ' + (msg.error || 'unknown error'), '#ff7777');
+          window.dispatchEvent(new CustomEvent('markupia:scripts-error', { detail: { room: msg.room, error: msg.error } }));
+        }
         break;
       case 'tool_inventory':
         this.game.scriptRuntime?._applyServerToolInventory(msg);

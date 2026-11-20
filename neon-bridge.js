@@ -71,8 +71,43 @@ async function sessionAfterLogin() {
   return fail('Autenticacao recebida, mas a sessao ainda nao esta disponivel. Atualize a pagina.');
 }
 
+// The native Better Auth getSession().session.token is an opaque cookie token.
+// Use Neon Auth's JWT plugin; only a signed JWT works with the Data API.
+const isJWT = value => typeof value === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
+async function getAccessToken() {
+  // Prefer the official Neon Auth JWT helper. It is distinct from the
+  // Better Auth opaque session token and can be used for Data API RLS.
+  if (typeof client.auth.getJWTToken === 'function') {
+    try {
+      const token = await client.auth.getJWTToken();
+      if (isJWT(token)) return token;
+    } catch (error) {
+      console.warn('[Neon Auth] getJWTToken failed:', error?.message || String(error));
+    }
+  }
+  if (typeof client.auth.token === 'function') {
+    try {
+      const response = await client.auth.token();
+      const token = response?.data?.token ?? response?.token ?? null;
+      if (isJWT(token)) return token;
+    } catch (error) {
+      console.warn('[Neon Auth] token failed:', error?.message || String(error));
+    }
+  }
+  try {
+    const response = await client.auth.getSession();
+    const raw = response?.data ?? response ?? {};
+    const token = raw?.session?.access_token ?? null;
+    return isJWT(token) ? token : null;
+  } catch (error) {
+    console.warn('[Neon Auth] session JWT unavailable:', error?.message || String(error));
+    return null;
+  }
+}
+
 const auth = {
   getSession: session,
+  getAccessToken,
   async getUser() {
     const s = await session();
     return { data: { user: s.data?.session?.user ?? null }, error: s.error };
