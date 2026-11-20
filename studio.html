@@ -197,6 +197,23 @@ body.bottom-collapsed .bottom-body{display:none}
 #document-editor>div{font-size:11px;color:#61768c}
 #animation-dock .anim-workspace{height:100%;display:flex;flex-direction:column;font:12px Arial;color:#24384e;background:#f9fbff}#animation-dock .anim-top{display:flex;gap:6px;align-items:center;padding:7px;background:#e4eefb;border-bottom:1px solid #b5c9df;flex-wrap:wrap}#animation-dock .anim-top input[type=number]{width:55px}#animation-dock .anim-top input#anim-name{width:140px}#animation-dock .anim-body{flex:1;min-height:85px;display:grid;grid-template-columns:210px minmax(0,1fr);overflow:auto}#animation-dock .anim-names{display:flex;flex-direction:column;background:#f2f6fc;border-right:1px solid #afc6dd}#animation-dock .anim-name{height:29px;text-align:left;border:0;border-bottom:1px solid #d5e2ef;background:transparent;color:#274b70;padding-left:12px;cursor:pointer}#animation-dock .anim-name.active{background:#b7d8f8;font-weight:bold}#animation-dock .anim-rows{position:relative;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,#fff 0,#fff calc(10% - 1px),#d5e2ef 10%);min-width:380px}#animation-dock .anim-row{height:29px;position:relative;border-bottom:1px solid #d5e2ef;cursor:crosshair}#animation-dock .anim-key{position:absolute;top:8px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:#466f9c;border:1px solid #fff;cursor:ew-resize;touch-action:none;z-index:3}#animation-dock #anim-playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:#1478d5;pointer-events:none;z-index:2}#animation-dock .anim-help{padding:4px 10px;color:#647e9b;border-top:1px solid #b5c9df}#animation-dock .anim-top button{background:#eaf3ff;border:1px solid #8cb2d5;color:#174e80;border-radius:4px;padding:5px 9px}#animation-dock .anim-top button:hover{background:#c8e4ff}
 </style>
+<style id="markupia-asset-import-style">
+#asset-import-btn{background:#e7f1ff;color:#194a7a;border:1px solid #9ab9da;border-radius:4px;padding:6px 10px;cursor:pointer;font-weight:700}
+#asset-import-panel{position:fixed;inset:0;z-index:99999;background:#0009;display:none;align-items:center;justify-content:center;font:13px Arial,sans-serif;color:#243247}
+#asset-import-panel.open{display:flex}
+#asset-import-panel .asset-box{width:min(540px,95vw);max-height:90vh;overflow:auto;background:#f7faff;border:1px solid #89a9ce;border-radius:9px;box-shadow:0 20px 70px #0006;padding:20px}
+#asset-import-panel h2{margin:0 0 14px;font-size:20px}
+#asset-import-panel label{display:block;margin:12px 0 5px;font-weight:700}
+#asset-import-panel input,#asset-import-panel select{width:100%;padding:9px;border:1px solid #a8b9d0;border-radius:5px;background:white;color:#1c2c40}
+#asset-import-panel .asset-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+#asset-import-panel button{border:1px solid #9ab9da;border-radius:5px;padding:9px 12px;background:#e4efff;color:#164776;cursor:pointer}
+#asset-import-panel button.primary{background:#1873c5;color:white}
+#asset-import-panel #asset-status{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+#asset-import-panel #asset-preview{margin-top:10px;max-height:200px;overflow:auto}
+#asset-import-panel #asset-preview img{max-width:100%;max-height:190px}
+#asset-import-panel #asset-preview audio{width:100%}
+#asset-import-panel .asset-help{font-size:12px;color:#586b7d;margin-top:12px;line-height:1.5}
+</style>
 </head>
 <body>
 
@@ -352,6 +369,15 @@ body.bottom-collapsed .bottom-body{display:none}
   </div>
 </div>
 
+<div id="asset-import-panel" role="dialog" aria-modal="true" aria-label="Import Asset">
+<div class="asset-box"><h2>Import Asset by URL <button id="asset-close" style="float:right">Close</button></h2>
+<label for="asset-type">Asset type</label><select id="asset-type"><option value="image">Image / Decal</option><option value="audio">Audio</option><option value="model">3D Model (GLB / GLTF)</option></select>
+<label for="asset-url">Direct file URL (HTTPS)</label><input id="asset-url" type="url" placeholder="https://example.com/file.glb" spellcheck="false">
+<label for="asset-local">Or preview a local file (no upload)</label><input id="asset-local" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp3,.ogg,.wav,.glb,.gltf">
+<div class="asset-actions"><button id="asset-test" class="primary">Test / Preview</button><button id="asset-decal">Apply image to selected Part</button><button id="asset-copy">Copy URL</button></div>
+<div id="asset-status" role="status"></div><div id="asset-preview"></div>
+<div class="asset-help">Image decals are saved with the game. Audio and 3D models can be previewed here, but are not yet placed into published games. External hosts may block CORS or remove files. Local files are preview-only and are never uploaded.</div>
+</div></div>
 <div id="cloud-toast"></div>
 
 <script type="module">
@@ -460,7 +486,7 @@ function __makeProceduralStud(){
 }
 function loadStudTexture(){
   return new Promise(res=>{
-    const cands=['/images/stud.png','stud.png','Stud.png','/stud.png'];let i=0;
+    const cands=['stud.png','Stud.png','/stud.png'];let i=0;
     const next=()=>{
       if(i>=cands.length){__studBase=__makeProceduralStud();res();return;}
       __texLoader.load(cands[i++],t=>{
@@ -1880,7 +1906,7 @@ const Studio={
         inst._notifyWelds();
       }
     });
-    this.scene.add(this.gizmo.getHelper());
+    this.scene.add(this.gizmo);
   },
 
   refreshExplorer(){
@@ -2382,76 +2408,58 @@ const Studio={
 
   
   async launchGame(){
-    if(this._testFrame){
-      this.stopGameTest();
-      return;
-    }
     const stamp=Date.now();
     const rand=Math.random().toString(36).slice(2,8);
     const previewKey='markupia_preview_'+stamp+'_'+rand;
     const slug='preview-'+stamp+'-'+rand;
+    const previewTab=window.open('about:blank','_blank');
+    if(!(await syncServerScripts(true,slug))){if(previewTab)previewTab.close();return;}
+
     const payload={
-      parts:collectWorkspaceParts(),gui:collectGui(),scripts:collectScripts(),
-      remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()
+      parts:collectWorkspaceParts(),
+      gui:collectGui(),
+      scripts:collectScripts(),remoteEvents:collectRemoteEvents(),tools:collectTools(),rigs:collectRigs()
     };
+
     try{
       localStorage.setItem(previewKey,JSON.stringify({
-        name:__currentGameSlug||('Studio Test '+new Date().toLocaleTimeString()),
-        data:payload,created_at:stamp
+        name:__currentGameSlug||('Preview '+new Date().toLocaleTimeString()),
+        data:payload,
+        created_at:stamp
       }));
     }catch(e){
-      this.log('Cannot start Play: '+e.message,'error');return;
+      cloudToast('Storage failed: '+e.message,'#c0392b');
+      return;
     }
+
+    try{
+      for(let i=0;i<localStorage.length;i++){
+        const k=localStorage.key(i);
+        if(k&&k.startsWith('markupia_preview_')){
+          try{
+            const v=JSON.parse(localStorage.getItem(k)||'{}');
+            if(stamp-(v.created_at||0)>3600000) localStorage.removeItem(k);
+          }catch(_){}
+        }
+      }
+    }catch(_){}
+
     const url=new URL('game.html',window.location.href);
     url.searchParams.set('game',slug);
     url.searchParams.set('preview',previewKey);
-    url.searchParams.set('studioTest','1');
-    // Embed the real game inside the Studio viewport: no popup required.
-    const viewport=document.getElementById('viewport');
-    const frame=document.createElement('iframe');
-    frame.id='markupia-studio-play-frame';
-    frame.title='Markupia Studio Play Test';
-    frame.setAttribute('allow','autoplay; fullscreen; gamepad');
-    frame.style.cssText='position:absolute;left:0;right:0;top:31px;bottom:0;width:100%;height:calc(100% - 31px);border:0;background:#101014;z-index:65;display:block';
-    frame.addEventListener('error',()=>this.log('Failed to load game.html inside Studio.','error'));
-    this._testFrame=frame;
-    if (!this._studioPlayLogListener) {
-      this._studioPlayLogListener = event => {
-        if (!this._testFrame || event.source !== this._testFrame.contentWindow || event.origin !== location.origin) return;
-        const data = event.data;
-        if (!data || data.type !== 'markupia:studio-play-log' || typeof data.message !== 'string') return;
-        this.log('[Play] ' + data.message.slice(0, 1500), data.level === 'error' ? 'error' : data.level === 'warn' ? 'warn' : 'script');
-      };
-      window.addEventListener('message', this._studioPlayLogListener);
+
+    const win=previewTab || window.open(url.toString(),'_blank');
+    if(previewTab)previewTab.location.href=url.toString();
+    if(!win){
+      cloudToast('Popup blocked — allow popups for this site','#c0392b');
+      return;
     }
-    viewport.appendChild(frame);
-    frame.src=url.toString();
-    this._testPreviewKey=previewKey;
-    const btn=document.getElementById('play-btn');
-    btn.textContent='Stop';btn.classList.remove('play');btn.classList.add('stop');
-    this.log('Play started inside Studio: game.html + game.js ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts). Shift+F5 to stop.','success');
-    // Optional: if a test server is already running, send it the server scripts.
-    // A missing server must NEVER prevent the client test from opening.
-    syncServerScripts(false,slug).then(ok=>{
-      if(!ok)this.log('Client test active. Server Scripts require a running local test server.','action');
-    });
+
+    this.log('Launched game preview in new tab ('+payload.parts.length+' parts, '+payload.scripts.length+' scripts)','success');
+    cloudToast('Game preview launched');
   },
 
-  stopGameTest(){
-    const frame=this._testFrame;
-    this._testFrame=null;
-    if(frame){
-      try{frame.src='about:blank';frame.remove();}catch(_){}
-    }
-    if(this._testPreviewKey){
-      try{localStorage.removeItem(this._testPreviewKey);}catch(_){}
-      this._testPreviewKey=null;
-    }
-    const btn=document.getElementById('play-btn');
-    if(btn){btn.textContent='Play';btn.classList.remove('stop');btn.classList.add('play');}
-    this.log('Play stopped — Studio project unchanged','success');
-  },
-
+  
   _startPlay(){
     this.playing=true;
     this._playGeneration=(this._playGeneration||0)+1;
@@ -2896,7 +2904,7 @@ const Studio={
     document.addEventListener('keydown',e=>{
       const tag=document.activeElement.tagName;
       if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT') return;
-      if(e.key==='F5'){e.preventDefault();if(e.shiftKey)this.stopGameTest();else this.launchGame();return;}
+      if(e.key==='F5'){e.preventDefault();this.launchGame();return;}
       if(e.key==='Escape'&&this.playing){this._stopPlay();return;}
       if(this.playing){
         this._keys[e.code]=true;
@@ -2981,7 +2989,7 @@ const Studio={
     } else {
       this._camMove(dt);this.controls.update();
     }
-    if(!this._testFrame) this.renderer.render(this.scene,this.camera);
+    this.renderer.render(this.scene,this.camera);
   },
 
   _bindUI(){
@@ -3020,7 +3028,6 @@ const Studio={
       this.openScript(s);
     });
     document.getElementById('play-btn').addEventListener('click',()=>this.launchGame());
-    window.addEventListener('focus',()=>{if(this._testWindow?.closed)this.stopGameTest();});
     document.getElementById('exp-add').addEventListener('click',e=>{if(!this.playing) this._showInsertMenu(e.clientX,e.clientY,this.selection.length===1?this.selection[0]:this.tree.workspace);});
     document.getElementById('exp-del').addEventListener('click',()=>{if(!this.playing) this.deleteSelection();});
     document.querySelector('.btab[data-tab="output"]').addEventListener('click',()=>this._showBottom('output'));
@@ -3299,7 +3306,7 @@ async function syncServerScripts(interactive=false,room=null){
     Studio.log('Server synchronized: '+result.scripts+' scripts, '+result.remotes+' remotes ('+result.room+')','success');
     return true;
   }catch(e){
-    if(interactive)Studio.log('Server sync failed: '+e.message,'error');
+    Studio.log('Server sync failed: '+e.message,'error');
     if(interactive)alert('Server sync failed: '+e.message+'\nOpen Studio at http://localhost:8000/studio.html and run python server.py.');
     return false;
   }
@@ -3598,7 +3605,7 @@ function openToolGripEditor(tool){
   const gizmo=new TransformControls(camera,renderer.domElement);
   gizmo.attach(grip);
   gizmo.setMode('translate');
-  scene.add(gizmo.getHelper());
+  scene.add(gizmo);
   let gizmoDragging=false;
   gizmo.addEventListener('dragging-changed',e=>{gizmoDragging=e.value;});
   gizmo.addEventListener('objectChange',()=>{
@@ -3713,7 +3720,7 @@ function openAnimationEditor(sourceRig){
   function initialFrames(){return [{time:0,joints:Object.fromEntries(names.map(n=>[n,clone(original[n])]))}];}
   function record(n){if(!n||!meshes[n])return;checkpoint();const t=+time.toFixed(3);let f=frames.find(f=>Math.abs(f.time-t)<.005);if(!f){f={time:t,joints:{}};frames.push(f);}f.joints[n]={p:meshes[n].position.toArray(),q:meshes[n].quaternion.toArray()};frames.sort((a,b)=>a.time-b.time);save();drawTracks();}
   function evaluate(t){for(const n of names){const keys=frames.filter(f=>f.joints[n]).sort((a,b)=>a.time-b.time);if(!keys.length){const d=original[n];meshes[n].position.fromArray(d.p);meshes[n].quaternion.fromArray(d.q);continue;}let a=keys[0],b=keys[keys.length-1];if(t<=a.time)b=a;else if(t>=b.time)a=b;else for(let i=0;i<keys.length-1;i++)if(keys[i].time<=t&&t<=keys[i+1].time){a=keys[i];b=keys[i+1];break;}const k=a===b?0:(t-a.time)/(b.time-a.time);const x=a.joints[n],y=b.joints[n];meshes[n].position.fromArray(x.p).lerp(new THREE.Vector3(...y.p),k);meshes[n].quaternion.fromArray(x.q).slerp(new THREE.Quaternion(...y.q),k);}}
-  dock.innerHTML=`<div class="anim-workspace"><div class="anim-top"><button id="anim-play">Play</button><button id="anim-stop">Stop</button><button id="anim-add">Add Keyframe</button><label><input type="checkbox" id="anim-auto" checked> Auto Keyframe</label><span id="anim-clock">0.00s</span><input id="anim-length" type="number" value="2" min=".1" max="120" step=".1" title="Duration"><input id="anim-name" value="NewAnimation" title="Animation name"><button id="anim-new">New Animation</button><button id="anim-open">Open Animation</button><button id="anim-publish">Publish</button><button id="anim-export">Export</button></div><div class="anim-body"><div class="anim-names" id="anim-names"></div><div class="anim-rows" id="anim-rows"><div id="anim-playhead"></div></div></div><div class="anim-help">Select a body part in Explorer or click a track. W = Move, E = Rotate. Drag keyframes to change their time. Ctrl+Z = Undo keyframe edit.</div></div>`;
+  dock.innerHTML=`<div class="anim-workspace"><div class="anim-top"><button id="anim-play">Play</button><button id="anim-stop">Stop</button><button id="anim-add">Add Keyframe</button><label><input type="checkbox" id="anim-auto" checked> Auto Keyframe</label><span id="anim-clock">0.00s</span><input id="anim-length" type="number" value="2" min=".1" max="120" step=".1" title="Duration"><input id="anim-name" value="NewAnimation" title="Animation name"><button id="anim-new">New Animation</button><button id="anim-open">Open Animation</button><button id="anim-publish">Publish</button><button id="anim-copy-script" title="Copy JavaScript to play published animation">Copy Script</button><button id="anim-export">Export</button></div><div class="anim-body"><div class="anim-names" id="anim-names"></div><div class="anim-rows" id="anim-rows"><div id="anim-playhead"></div></div></div><div class="anim-help">Select a body part in Explorer or click a track. W = Move, E = Rotate. Drag keyframes to change their time. Ctrl+Z = Undo keyframe edit.</div></div>`;
   const $=id=>dock.querySelector('#'+id);
   $('anim-name').value=animationName;
   const setTime=t=>{time=Math.max(0,Math.min(duration,t));$('anim-clock').textContent=time.toFixed(2)+'s';$('anim-playhead').style.left=(time/duration*100)+'%';evaluate(time);};
@@ -3741,7 +3748,12 @@ function openAnimationEditor(sourceRig){
   $('anim-name').onchange=e=>{const old=animationName;animationName=e.target.value.trim()||'NewAnimation';if(old!==animationName&&saved[old])delete saved[old];save();};
   $('anim-new').onclick=()=>{if(frames.length&&!confirm('Create another animation?'))return;restore();frames=initialFrames();history=[];publishedId=null;animationName='NewAnimation'+(Object.keys(saved).length+1);$('anim-name').value=animationName;setTime(0);drawTracks();save();};
   $('anim-export').onclick=()=>{const blob=new Blob([JSON.stringify(saved[animationName]||{format:'MarkupiaAnimation',version:2,name:animationName,duration,keyframes:frames},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=animationName.replace(/[^\w-]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),500);};
-  $('anim-publish').onclick=async()=>{const id=await publishMarkupiaAnimation({name:animationName,duration,keyframes:frames,publishedId});if(id){publishedId=id;save();}};
+  $('anim-publish').onclick=async()=>{const id=await publishMarkupiaAnimation({name:animationName,duration,keyframes:frames,publishedId});if(id){publishedId=id;save();try{await navigator.clipboard.writeText(String(id));Studio.log('Animation ID copied: '+id,'success');}catch(e){Studio.log('Published animation ID: '+id,'success');}}};
+  $('anim-copy-script').onclick=async()=>{
+    if(!publishedId){alert('Publish the animation first to get its ID.');return;}
+    const snippet=`const AnimationService = game.GetService('AnimationService');\nconst track = await AnimationService.LoadAnimation(${JSON.stringify(String(publishedId))});\ntrack.Looped = true;\ntrack.Play();`;
+    try{await navigator.clipboard.writeText(snippet);Studio.log('Animation script copied for ID '+publishedId,'success');}catch(e){prompt('Copy this animation script:',snippet);}
+  };
   $('anim-open').onclick=()=>openAnimationPicker();
   async function openAnimationPicker(){
     const modal=document.createElement('div');modal.id='markupia-animation-picker';modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99999;display:flex;align-items:center;justify-content:center';
@@ -3857,11 +3869,63 @@ function installAnimationEditorButton(){
   document.querySelector('.right-tools')?.prepend(button);
 }
 
+
+function setupAssetURLImporter(){
+ const panel=document.getElementById('asset-import-panel');
+ const type=document.getElementById('asset-type'),url=document.getElementById('asset-url'),file=document.getElementById('asset-local');
+ const status=document.getElementById('asset-status'),preview=document.getElementById('asset-preview');
+ const btn=document.createElement('button');btn.id='asset-import-btn';btn.textContent='Import Asset URL';
+ (document.querySelector('.right-tools')||document.querySelector('.topbar')||document.body).prepend(btn);
+ btn.onclick=()=>panel.classList.add('open');
+ document.getElementById('asset-close').onclick=()=>panel.classList.remove('open');
+ panel.addEventListener('click',e=>{if(e.target===panel)panel.classList.remove('open')});
+ let objectURL=null;
+ const cleanup=()=>{if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}preview.replaceChildren()};
+ const report=(msg,err=false)=>{status.textContent=msg;status.style.color=err?'#ad3030':'#235e43'};
+ const validURL=()=>{try{const u=new URL(url.value.trim());if(u.protocol!=='https:'&&!(u.hostname==='localhost'&&u.protocol==='http:'))throw Error();if(u.username||u.password)throw Error();return u.href}catch{throw Error('Use a direct HTTPS URL (localhost HTTP is allowed for testing).')}};
+ document.getElementById('asset-copy').onclick=async()=>{try{await navigator.clipboard.writeText(validURL());report('URL copied.')}catch(e){report(e.message,true)}};
+ document.getElementById('asset-test').onclick=async()=>{
+ cleanup();report('Checking asset...');
+ let source,kind=type.value;
+ try{
+  if(file.files[0]){const f=file.files[0];if(f.size>50*1024*1024)throw Error('Local preview limit: 50 MB');objectURL=URL.createObjectURL(f);source=objectURL;}
+  else source=validURL();
+  if(kind==='image'){
+   const img=new Image();img.crossOrigin='anonymous';img.alt='Imported image preview';
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Image unavailable or blocked by CORS'));img.src=source});
+   preview.appendChild(img);report('Image loaded: '+img.naturalWidth+' × '+img.naturalHeight+'. Select a Part to apply as decal.');
+  }else if(kind==='audio'){
+   const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';
+   await new Promise((resolve,reject)=>{audio.onloadedmetadata=resolve;audio.onerror=()=>reject(Error('Audio unavailable or unsupported'));audio.src=source});
+   preview.appendChild(audio);report('Audio loaded. Preview only; published game audio integration is not implemented yet.');
+  }else{
+   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+   const loader=new GLTFLoader();
+   const gltf=await loader.loadAsync(source);
+   let meshes=0;gltf.scene.traverse(o=>{if(o.isMesh)meshes++});
+   report('3D model loaded ('+meshes+' meshes). Preview validation only; it is not added to the game.');
+  }
+ }catch(e){report('Could not load: '+(e.message||e),true)}
+ };
+ document.getElementById('asset-decal').onclick=()=>{
+  try{
+   if(type.value!=='image')throw Error('Choose Image / Decal first.');
+   if(file.files[0])throw Error('Local files cannot be published by URL. Use a public HTTPS image link.');
+   const link=validURL();
+   const part=Studio.selection?.find(o=>o instanceof Part);
+   if(!part)throw Error('Select a Part in Explorer or viewport first.');
+   part.addDecal('Front',link,0);Studio.refreshProps();
+   report('Image applied to Front face of '+part.name+'. Save or publish the game to persist it.');
+  }catch(e){report(e.message,true)}
+ };
+}
+
 (async function boot(){
   const ok=await requireLogin();
   if(!ok) return;
   await loadStudTexture();
   Studio.init();
+  setupAssetURLImporter();
   setupMarkupiaDocuments();
   installAnimationEditorButton();
   const originalRefresh=Studio.refreshProps.bind(Studio);

@@ -3108,8 +3108,8 @@ class ScriptRuntime {
       CreateTrack(animation){
         if(!animation||!Array.isArray(animation.keyframes))throw new Error('Invalid animation');
         const track={Name:animation.name||'Animation',Length:Number(animation.duration)||2,IsPlaying:false,TimePosition:0,Looped:false,Speed:1,_frames:animation.keyframes,_raf:0,_last:0,
-          Play(){if(this.IsPlaying)return;const character=game.player;this._originalPose={};if(character){const joints={LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup};for(const [name,obj] of Object.entries(joints))if(obj)this._originalPose[name]=obj.quaternion.clone();}this.IsPlaying=true;this._last=performance.now();const run=now=>{if(!this.IsPlaying)return;this.TimePosition+=(now-this._last)/1000*this.Speed;this._last=now;if(this.TimePosition>=this.Length){if(this.Looped)this.TimePosition%=this.Length;else{this.Stop();return;}}animationService._apply(this._frames,this.TimePosition);this._raf=requestAnimationFrame(run);};this._raf=requestAnimationFrame(run);},
-          Stop(){this.IsPlaying=false;cancelAnimationFrame(this._raf);this.TimePosition=0;const character=game.player;const joints=character?{LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup}:{};for(const [name,q] of Object.entries(this._originalPose||{}))if(joints[name])joints[name].quaternion.copy(q);this._originalPose={};},
+          Play(){if(this.IsPlaying)return;const character=game.player;this._originalPose={};if(character){const joints={LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup};for(const [name,obj] of Object.entries(joints))if(obj)this._originalPose[name]={q:obj.quaternion.clone(),p:obj.position.clone()};}this.IsPlaying=true;this._last=performance.now();const run=now=>{if(!this.IsPlaying)return;this.TimePosition+=(now-this._last)/1000*this.Speed;this._last=now;if(this.TimePosition>=this.Length){if(this.Looped)this.TimePosition%=this.Length;else{this.Stop();return;}}animationService._apply(this._frames,this.TimePosition);this._raf=requestAnimationFrame(run);};this._raf=requestAnimationFrame(run);},
+          Stop(){this.IsPlaying=false;cancelAnimationFrame(this._raf);this.TimePosition=0;const character=game.player;const joints=character?{LeftArm:character.armL,RightArm:character.armR,LeftLeg:character.legL,RightLeg:character.legR,Head:character.headMesh,Torso:character.torsoGroup}:{};for(const [name,pose] of Object.entries(this._originalPose||{}))if(joints[name]){joints[name].quaternion.copy(pose.q);joints[name].position.copy(pose.p);}this._originalPose={};},
           AdjustSpeed(speed){const n=Number(speed);if(Number.isFinite(n)&&n>0)this.Speed=n;}
         };return track;
       },
@@ -3126,6 +3126,8 @@ class ScriptRuntime {
           const k=a===b?0:Math.max(0,Math.min(1,(t-a.time)/(b.time-a.time)));
           const q=new THREE.Quaternion(...a.joints[name].q).slerp(new THREE.Quaternion(...b.joints[name].q),k);
           obj.quaternion.copy(q);
+          const pa=a.joints[name].p,pb=b.joints[name].p;
+          if(Array.isArray(pa)&&pa.length===3&&Array.isArray(pb)&&pb.length===3){obj.position.set(...pa).lerp(new THREE.Vector3(...pb),k);}
         }
       }
     };
@@ -3283,17 +3285,8 @@ class ScriptRuntime {
       }
       return String(v);
     };
-    const studioOutput = (level, args) => {
-      if (new URLSearchParams(location.search).get('studioTest') !== '1') return;
-      try {
-        if (window.parent !== window) window.parent.postMessage({
-          type: 'markupia:studio-play-log', level,
-          message: args.map(fmt).join(' ')
-        }, location.origin);
-      } catch (_) {}
-    };
-    const print = (...args) => { console.log('[script]', ...args.map(fmt)); studioOutput('info', args); };
-    const warn  = (...args) => { console.warn('[script]', ...args.map(fmt)); studioOutput('warn', args); };
+    const print = (...args) => console.log('[script]', ...args.map(fmt));
+    const warn  = (...args) => console.warn('[script]', ...args.map(fmt));
 
     const wait = (secs) => new Promise((resolve, reject) => {
       if (!rt.running) return reject(rt._stopError());
