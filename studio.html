@@ -196,6 +196,40 @@ body.bottom-collapsed .bottom-body{display:none}
 #markupia-animation-editor #anim-viewport{min-height:0}
 #document-editor>div{font-size:11px;color:#61768c}
 #animation-dock .anim-workspace{height:100%;display:flex;flex-direction:column;font:12px Arial;color:#24384e;background:#f9fbff}#animation-dock .anim-top{display:flex;gap:6px;align-items:center;padding:7px;background:#e4eefb;border-bottom:1px solid #b5c9df;flex-wrap:wrap}#animation-dock .anim-top input[type=number]{width:55px}#animation-dock .anim-top input#anim-name{width:140px}#animation-dock .anim-body{flex:1;min-height:85px;display:grid;grid-template-columns:210px minmax(0,1fr);overflow:auto}#animation-dock .anim-names{display:flex;flex-direction:column;background:#f2f6fc;border-right:1px solid #afc6dd}#animation-dock .anim-name{height:29px;text-align:left;border:0;border-bottom:1px solid #d5e2ef;background:transparent;color:#274b70;padding-left:12px;cursor:pointer}#animation-dock .anim-name.active{background:#b7d8f8;font-weight:bold}#animation-dock .anim-rows{position:relative;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,#fff 0,#fff calc(10% - 1px),#d5e2ef 10%);min-width:380px}#animation-dock .anim-row{height:29px;position:relative;border-bottom:1px solid #d5e2ef;cursor:crosshair}#animation-dock .anim-key{position:absolute;top:8px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:#466f9c;border:1px solid #fff;cursor:ew-resize;touch-action:none;z-index:3}#animation-dock #anim-playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:#1478d5;pointer-events:none;z-index:2}#animation-dock .anim-help{padding:4px 10px;color:#647e9b;border-top:1px solid #b5c9df}#animation-dock .anim-top button{background:#eaf3ff;border:1px solid #8cb2d5;color:#174e80;border-radius:4px;padding:5px 9px}#animation-dock .anim-top button:hover{background:#c8e4ff}
+
+/* Explorer asset icons: local inline SVG masks (no external icon dependency) */
+.tree-icon{display:inline-block;width:15px;height:15px;flex:0 0 15px;border-radius:0!important;background:currentColor!important;color:#64748b;mask-size:contain;mask-repeat:no-repeat;mask-position:center;}
+.ic-Part{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNyAxMiAzbDggNHYxMGwtOCA0LTgtNFY3em0wIDAgOCA0IDgtNE0xMiAxMXYxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");}
+.ic-MeshPart{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgMThsNS0xMiA0IDcgNC05IDUgMTRIM3oiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");}
+.ic-Decal{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNGgxNnYxNkg0eiBNNiAxNmw0LTUgMyAzIDItMiAzIDQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");}
+.ic-Sound{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgOWg0bDUtNHYxNGwtNS00SDRWOXptMTItMXE1IDQgMCA4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-Script{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTggNEwzIDEybDUgOCBNMTYgNGw1IDgtNSA4IE0xNCAzbC00IDE4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-LocalScript{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTggNEwzIDEybDUgOCBNMTYgNGw1IDgtNSA4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-Folder{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgNmg3bDIgM2g5djEwSDNWNnoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");}
+.ic-Workspace{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgOGw5LTUgOSA1LTkgNS05LTUgTTMgOHY5bDkgNSA5LTVWOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");}
+.ic-Rig{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDNhMiAyIDAgMSAwIDAgNGEyIDIgMCAxIDAgMC00IE0xMiA3djkgTTUgMTFsNy0zIDcgMyBNOCAyMWw0LTUgNCA1IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-Terrain{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTIgMjBsNy0xMiA1IDcgMy01IDUgMTBIMnoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");}
+.ic-Lighting{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDJsLTYgMTFoNmwtMSA5IDctMTJoLTZ6IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-DataModel{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgNGgxOHYxNkgzeiBNMyA5aDE4IE04IDl2MTEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");}
+.ic-ScreenGui{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgNGgxOHYxNkgzeiBNMyA5aDE4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-Frame{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgNGgxOHYxNkgzeiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");}
+.ic-TextLabel{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNmgxNiBNMTIgNnYxMyBNOCAxOWg4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-TextButton{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgNWgxOHYxNEgzeiBNOCAxMmg4IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-RemoteEvent{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgMTJoMTggTTE2IDdsNSA1LTUgNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");}
+.ic-Tool{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTUgMjBsMTMtMTMgTTE0IDRsNiA2IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-WeldConstraint{mask-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgN2g2djEwSDR6IE0xNCA3aDZ2MTBoLTZ6IE0xMCAxMmg0IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==");}
+.ic-Workspace{color:#22a55b;}
+.ic-Part{color:#66788b;}
+.ic-MeshPart{color:#4288c7;}
+.ic-Decal{color:#ba66b8;}
+.ic-Sound{color:#de8a26;}
+.ic-Script{color:#42a565;}
+.ic-LocalScript{color:#42a565;}
+.ic-Folder{color:#ba8a33;}
+.ic-Rig{color:#b56fba;}
+.ic-Terrain{color:#42a565;}
+.ic-Lighting{color:#e4b12d;}
+.ic-DataModel{color:#5b85c7;}
 </style>
 <style id="markupia-asset-import-style">
 #asset-import-btn{background:#e7f1ff;color:#194a7a;border:1px solid #9ab9da;border-radius:4px;padding:6px 10px;cursor:pointer;font-weight:700}
@@ -376,7 +410,7 @@ body.bottom-collapsed .bottom-body{display:none}
 <label for="asset-local">Or preview a local file (no upload)</label><input id="asset-local" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp3,.ogg,.wav,.glb,.gltf">
 <div class="asset-actions"><button id="asset-test" class="primary">Test / Preview</button><button id="asset-decal">Apply image to selected Part</button><button id="asset-copy">Copy URL</button></div>
 <div id="asset-status" role="status"></div><div id="asset-preview"></div>
-<div class="asset-help">Image decals are saved with the game. Audio and 3D models can be previewed here, but are not yet placed into published games. External hosts may block CORS or remove files. Local files are preview-only and are never uploaded.</div>
+<div class="asset-help">Assets become editable Explorer entries and are serialized with the Studio project. External GLB and audio support in the published game runtime still requires validation. External hosts may block CORS or remove files. Local files are preview-only and are never uploaded.</div>
 </div></div>
 <div id="cloud-toast"></div>
 
@@ -828,6 +862,32 @@ class Instance{
   }
 }
 
+
+class AssetInstance extends Instance{
+  constructor(kind,parent=null){super(kind,parent);this.props={URL:'',Face:'Front',Volume:1};this.name=kind;this._audio=null;this._model=null;}
+  apply(){
+    if(this.className==='Decal'){
+      const p=this.parent instanceof Part?this.parent:null;
+      if(p){p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();}
+    }else if(this.className==='Sound'){
+      if(this._audio){this._audio.pause();this._audio.src='';}
+      this._audio=this.props.URL?new Audio(this.props.URL):null;
+      if(this._audio)this._audio.volume=Math.max(0,Math.min(1,+this.props.Volume||0));
+    }else if(this.className==='MeshPart'){
+      if(this._model){this._model.parent?.remove(this._model);this._model=null;}
+      if(!this.props.URL)return;
+      const source=this.props.URL;
+      import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().loadAsync(source)).then(g=>{
+        if(this.props.URL!==source)return;
+        this._model=g.scene;
+        this._model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.instance=this.parent instanceof Part?this.parent:null;}});
+        const parent=this.parent instanceof Part?this.parent.mesh:Studio.scene;
+        parent?.add(this._model);
+      }).catch(e=>Studio.log('GLB load failed: '+e.message,'error'));
+    }
+  }
+  destroy(){if(this.className==='Decal'&&this.parent instanceof Part){const p=this.parent;super.destroy();p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();return;}if(this._audio)this._audio.pause();if(this._model)this._model.parent?.remove(this._model);super.destroy();}
+}
 
 class Part extends Instance{
   constructor(cls='Part',parent=null){
@@ -2033,6 +2093,7 @@ const Studio={
         select(p);
       });
     });
+    for(const kind of ['Decal','Sound','MeshPart'])item(kind,()=>{const p=parent instanceof Part?parent:new Part('Part',workspaceTarget);if(!(parent instanceof Part))p.setPosition(0,5,0);const a=new AssetInstance(kind,p);select(a);});
     item('Rig (R6)',()=>this.addRig());
     item('Terrain',()=>this.addTerrain());
     section('Organization');
@@ -2096,7 +2157,11 @@ const Studio={
     sec.className='prop-section';sec.textContent=inst.className+(inst.isBaseplate?' · Baseplate':'');
     el.appendChild(sec);
 
-    if(inst instanceof Part){
+    if(inst instanceof AssetInstance){
+      this._addProp(el,'URL','text',inst.props.URL,v=>{inst.props.URL=v.trim();inst.apply();});
+      if(inst.className==='Sound')this._addProp(el,'Volume','range',inst.props.Volume,v=>{inst.props.Volume=+v;inst.apply();},{min:0,max:1,step:.05});
+      if(inst.className==='Decal'){const face=document.createElement('select');for(const name of ['Front','Back','Left','Right','Top','Bottom']){const opt=document.createElement('option');opt.value=name;opt.textContent=name;face.appendChild(opt);}face.value=inst.props.Face;face.onchange=()=>{inst.props.Face=face.value;inst.apply();};const row=document.createElement('div');row.className='prop-row';row.textContent='Face ';row.appendChild(face);el.appendChild(row);}
+    } else if(inst instanceof Part){
       const wp=inst.getPosition(),lr=inst.localRot;
       this._addVec3(el,'Position',{x:wp.x,y:wp.y,z:wp.z},v=>{inst.setPosition(v.x,v.y,v.z);this._attachGizmo();});
       this._addVec3(el,'Size',inst.props.Size,v=>{inst.setSize(v.x,v.y,v.z);this._attachGizmo();});
@@ -3027,7 +3092,7 @@ const Studio={
       this.selection=[s];this.refreshExplorer();this.refreshProps();
       this.openScript(s);
     });
-    document.getElementById('play-btn').addEventListener('click',()=>this.launchGame());
+    document.getElementById('play-btn').addEventListener('click',()=>this.togglePlay());
     document.getElementById('exp-add').addEventListener('click',e=>{if(!this.playing) this._showInsertMenu(e.clientX,e.clientY,this.selection.length===1?this.selection[0]:this.tree.workspace);});
     document.getElementById('exp-del').addEventListener('click',()=>{if(!this.playing) this.deleteSelection();});
     document.querySelector('.btab[data-tab="output"]').addEventListener('click',()=>this._showBottom('output'));
@@ -3130,6 +3195,8 @@ function serializePart(p){
   };
   if(p.isBaseplate) out.isBaseplate=true;
   if(p.props.Decals&&p.props.Decals.length) out.decals=p.props.Decals;
+  const assets=p.children.filter(c=>c instanceof AssetInstance).map(c=>({kind:c.className,name:c.name,url:c.props.URL,face:c.props.Face,volume:c.props.Volume}));
+  if(assets.length)out.assets=assets;
   return out;
 }
 function collectRigs(){const result=[];const visit=o=>{if(o instanceof Rig)result.push({name:o.name,animations:o.props.Animations||{},humanoid:o.humanoid?.props||{},parts:Object.fromEntries(Object.entries(o.parts).map(([name,p])=>[name,serializePart(p)]))});o.children.forEach(visit);};visit(Studio.tree.workspace);return result;}
@@ -3346,6 +3413,7 @@ async function importMPLACE(file){
     p.setCastShadow(pd.castShadow!==false);
     if(pd.isBaseplate) p.isBaseplate=true;
     if(Array.isArray(pd.decals)){p.props.Decals=pd.decals;p._rebuildDecals();}
+    if(Array.isArray(pd.assets))for(const a of pd.assets){if(!['Decal','Sound','MeshPart'].includes(a.kind))continue;const node=new AssetInstance(a.kind,p);node.name=a.name||a.kind;node.props.URL=a.url||'';node.props.Face=a.face||'Front';node.props.Volume=Number.isFinite(+a.volume)?+a.volume:1;node.apply();}
     p.name=pd.name||p.className;
   });
   const rebuildGui=(refs,parent)=>{
@@ -3495,6 +3563,7 @@ async function openLoadModal(){
         p.setCastShadow(pd.castShadow!==false);
         if(pd.isBaseplate) p.isBaseplate=true;
         if(Array.isArray(pd.decals)){p.props.Decals=pd.decals;p._rebuildDecals();}
+    if(Array.isArray(pd.assets))for(const a of pd.assets){if(!['Decal','Sound','MeshPart'].includes(a.kind))continue;const node=new AssetInstance(a.kind,p);node.name=a.name||a.kind;node.props.URL=a.url||'';node.props.Face=a.face||'Front';node.props.Volume=Number.isFinite(+a.volume)?+a.volume:1;node.apply();}
         p.name=pd.name||p.className;
       });
       const rebuildGui=(refs,parent)=>{
@@ -3907,17 +3976,19 @@ function setupAssetURLImporter(){
   }
  }catch(e){report('Could not load: '+(e.message||e),true)}
  };
+ document.getElementById('asset-decal').textContent='Insert asset into Explorer';
  document.getElementById('asset-decal').onclick=()=>{
   try{
-   if(type.value!=='image')throw Error('Choose Image / Decal first.');
-   if(file.files[0])throw Error('Local files cannot be published by URL. Use a public HTTPS image link.');
-   const link=validURL();
-   const part=Studio.selection?.find(o=>o instanceof Part);
-   if(!part)throw Error('Select a Part in Explorer or viewport first.');
-   part.addDecal('Front',link,0);Studio.refreshProps();
-   report('Image applied to Front face of '+part.name+'. Save or publish the game to persist it.');
+   if(file.files[0])throw Error('Local files are preview-only. Paste a public HTTPS URL to publish.');
+   const link=validURL();const kind=type.value==='image'?'Decal':type.value==='audio'?'Sound':'MeshPart';
+   let parent=Studio.selection?.find(o=>o instanceof Part);
+   if(!parent){parent=new Part('Part',Studio.tree.workspace);parent.name=kind+'Holder';parent.setPosition(0,5,0);}
+   const node=new AssetInstance(kind,parent);node.props.URL=link;node.name=kind;
+   node.apply();Studio.selection=[node];Studio.refreshExplorer();Studio.refreshProps();
+   report(kind+' created in Explorer. Edit URL'+(kind==='Decal'?' and Face':kind==='Sound'?' and Volume':'')+' in Properties.');
   }catch(e){report(e.message,true)}
  };
+
 }
 
 (async function boot(){
