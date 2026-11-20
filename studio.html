@@ -841,12 +841,20 @@ class Instance{
     return false;
   }
   setParent(p){
+    if(this.parent===p)return;
+    if(this.parent && !canExplorerReparent(this,p))return;
+    const oldHost=this instanceof AssetInstance&&this.parent instanceof Part?this.parent:null;
     if(this.parent){
       const i=this.parent.children.indexOf(this);
       if(i>=0) this.parent.children.splice(i,1);
     }
     this.parent=p;
     if(p) p.children.push(this);
+    if(this instanceof AssetInstance){
+      if(this._model){this._model.parent?.remove(this._model);if(p instanceof Part)p.mesh.add(this._model);}
+      if(oldHost){oldHost._syncMeshAssetVisibility();if(this.className==='Decal')this._refreshHostDecals(oldHost);}
+      if(p instanceof Part){p._syncMeshAssetVisibility();if(this.className==='Decal')this._refreshHostDecals(p);if(this.className==='MeshPart')this._fitModelToHost();}
+    }
     this._syncRenderState();
     Studio?.refreshExplorer();
     Studio?.refreshProps();
@@ -901,8 +909,48 @@ class Instance{
 }
 
 
+function canExplorerReparent(inst,dest){
+  if(!inst || !dest || !(dest instanceof Instance) || inst===dest)return false;
+  let cursor=dest;
+  while(cursor){if(cursor===inst)return false;cursor=cursor.parent;}
+  const roots=Studio?.tree;
+  if(!roots)return true;
+  if(inst===roots.game)return false;
+  const services=[roots.workspace,roots.lighting,roots.replicated,roots.server,roots.starterPlayer,roots.starterGui,roots.starterPack];
+  if(services.includes(inst))return false;
+  if(dest===roots.game)return false;
+  if(inst instanceof AssetInstance && !(dest instanceof Part))return false;
+  if(dest instanceof AssetInstance)return false;
+  if(dest instanceof Part && !(inst instanceof AssetInstance))return false;
+  return true;
+}
+
+
 class AssetInstance extends Instance{
   constructor(kind,parent=null){super(kind,parent);this.props={URL:'',Face:'Front',Volume:1};this.name=kind;this._audio=null;this._model=null;}
+  _refreshHostDecals(host){
+    host.props.Decals=host.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));
+    host._rebuildDecals();
+  }
+  _fitModelToHost(){
+    if(!this._model || !(this.parent instanceof Part))return;
+    const model=this._model;
+    model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.set(1,1,1);
+    model.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(model);
+    if(box.isEmpty())return;
+    const dimensions=box.getSize(new THREE.Vector3());
+    const center=box.getCenter(new THREE.Vector3());
+    const size=this.parent.props.Size;
+    const factor=new THREE.Vector3(
+      dimensions.x>1e-6?size.x/dimensions.x:1,
+      dimensions.y>1e-6?size.y/dimensions.y:1,
+      dimensions.z>1e-6?size.z/dimensions.z:1
+    );
+    // A GLB replaces the host Part and follows its Size, without modifying the saved source mesh.
+    model.scale.copy(factor);
+    model.position.set(-center.x*factor.x,-center.y*factor.y,-center.z*factor.z);
+  }
   apply(){
     if(this.className==='Decal'){
       const p=this.parent instanceof Part?this.parent:null;
@@ -912,22 +960,23 @@ class AssetInstance extends Instance{
       this._audio=this.props.URL?new Audio(this.props.URL):null;
       if(this._audio)this._audio.volume=Math.max(0,Math.min(1,+this.props.Volume||0));
     }else if(this.className==='MeshPart'){
+      this._loadToken=(this._loadToken||0)+1;
       if(this._model){this._model.parent?.remove(this._model);this._model=null;}
       const host=this.parent instanceof Part?this.parent:null;
       if(host)host._syncMeshAssetVisibility();
       if(!this.props.URL)return;
-      const source=this.props.URL;
+      const source=this.props.URL;const token=this._loadToken;
       import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().loadAsync(source)).then(g=>{
-        if(this.props.URL!==source)return;
+        if(this.props.URL!==source || token!==this._loadToken)return;
         this._model=g.scene;
         this._model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.userData.instance=this.parent instanceof Part?this.parent:null;}});
         const parent=this.parent instanceof Part?this.parent.mesh:Studio.scene;
         parent?.add(this._model);
-        if(this.parent instanceof Part)this.parent._syncMeshAssetVisibility();
+        if(this.parent instanceof Part){this._fitModelToHost();this.parent._syncMeshAssetVisibility();}
       }).catch(e=>Studio.log('GLB load failed: '+e.message,'error'));
     }
   }
-  destroy(){if(this.className==='Decal'&&this.parent instanceof Part){const p=this.parent;super.destroy();p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();return;}if(this._audio)this._audio.pause();if(this._model)this._model.parent?.remove(this._model);const host=this.parent instanceof Part?this.parent:null;super.destroy();if(host)host._syncMeshAssetVisibility();}
+  destroy(){this._loadToken=(this._loadToken||0)+1;if(this.className==='Decal'&&this.parent instanceof Part){const p=this.parent;super.destroy();p.props.Decals=p.children.filter(c=>c instanceof AssetInstance&&c.className==='Decal'&&c.props.URL).map(c=>({face:c.props.Face,url:c.props.URL,transparency:0}));p._rebuildDecals();return;}if(this._audio)this._audio.pause();if(this._model)this._model.parent?.remove(this._model);const host=this.parent instanceof Part?this.parent:null;super.destroy();if(host)host._syncMeshAssetVisibility();}
 }
 
 class Part extends Instance{
@@ -1057,6 +1106,8 @@ class Part extends Instance{
     const c=new THREE.Color(this.props.Color).getHex();
     this.mesh.material=buildMaterials(this.className,c,x,y,z,this.props.Transparency,this.props.Reflectance);
     this._rebuildDecals();
+    for(const child of this.children)if(child instanceof AssetInstance&&child.className==='MeshPart')child._fitModelToHost();
+    this._syncMeshAssetVisibility();
     this._notifyWelds();
   }
   setColor(c){
@@ -2001,8 +2052,8 @@ const Studio={
               inst.props.Size.y*obj.scale.y,
               inst.props.Size.z*obj.scale.z);
             ns.x=Math.max(.05,ns.x);ns.y=Math.max(.05,ns.y);ns.z=Math.max(.05,ns.z);
-            inst.setSize(ns.x,ns.y,ns.z);
             obj.scale.set(1,1,1);
+            inst.setSize(ns.x,ns.y,ns.z);
             this.refreshProps();
           }
         }
@@ -2101,7 +2152,7 @@ const Studio={
             const dst=this._findById?.(target.dataset.id) || findExplorerInstance(this.tree.game,target.dataset.id);
             let par=dst,invalid=false;
             while(par){if(par===inst){invalid=true;break;}par=par.parent;}
-            if(invalid || inst===this.tree.game)target=null;
+            if(invalid || !canExplorerReparent(inst,dst))target=null;
             else target.classList.add('drag-over');
           }
         };
@@ -2113,7 +2164,7 @@ const Studio={
           else if(dest)parent=findExplorerInstance(this.tree.game,dest.dataset.id);
           let check=parent;
           while(check){if(check===inst){parent=null;break;}check=check.parent;}
-          if(parent && parent!==inst.parent && inst!==this.tree.game && inst!==this.tree.workspace){
+          if(parent && parent!==inst.parent && canExplorerReparent(inst,parent)){
             try{inst.setParent(parent);this.selection=[inst];this.refreshExplorer();this.refreshProps();
               this.log('Moved "'+inst.name+'" → "'+parent.name+'"','action');}
             catch(err){this.log('Explorer move failed: '+err.message,'error');}
@@ -2152,7 +2203,7 @@ const Studio={
         const drag=this._draggingInst;
         if(!drag) return;
         let p=inst;while(p){if(p===drag) return;p=p.parent;}
-        if(drag===this.tree.game || drag===inst || !inst) return;
+        if(!canExplorerReparent(drag,inst))return;
         drag.setParent(inst);
         this.log('Moved "'+drag.name+'" → "'+inst.name+'"','action');
         this.refreshExplorer();
@@ -2172,7 +2223,7 @@ const Studio={
       if(e.target.closest('.tree-node')) return;
       e.preventDefault();
       const drag=this._draggingInst;
-      if(drag && drag!==this.tree.game && drag!==this.tree.workspace){
+      if(drag && canExplorerReparent(drag,this.tree.workspace)){
         drag.setParent(this.tree.workspace);
         this.log('Moved "'+drag.name+'" → Workspace','action');
       }
