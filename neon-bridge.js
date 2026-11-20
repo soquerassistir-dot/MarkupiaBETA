@@ -77,14 +77,6 @@ const isJWT = value => typeof value === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9
 async function getAccessToken() {
   // Prefer the official Neon Auth JWT helper. It is distinct from the
   // Better Auth opaque session token and can be used for Data API RLS.
-  if (typeof client.auth.getJWTToken === 'function') {
-    try {
-      const token = await client.auth.getJWTToken();
-      if (isJWT(token)) return token;
-    } catch (error) {
-      console.warn('[Neon Auth] getJWTToken failed:', error?.message || String(error));
-    }
-  }
   if (typeof client.auth.token === 'function') {
     try {
       const response = await client.auth.token();

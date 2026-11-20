@@ -4387,26 +4387,10 @@ class Network {
   }
 
   async _sendJoin() {
-    // Neon Auth's BetterAuth session.token is NOT the Data API JWT.
-    // Use the same JWT the Neon SDK attaches to authenticated queries.
-    let token = null;
-    try {
-      token = await sb.auth.getAccessToken();
-    } catch (e) {
-      console.warn('[network] Neon JWT unavailable:', e?.message || e);
-    }
-    if (!this.connected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    // A Neon JWT is a real authenticated credential. Never expose it over
-    // an unencrypted remote WebSocket (ws://); WSS or local testing only.
-    try {
-      const wsUrl = new URL(this.ws.url);
-      const local = ['localhost', '127.0.0.1', '[::1]'].includes(wsUrl.hostname);
-      if (wsUrl.protocol !== 'wss:' && !local) {
-        if (token) console.warn('[network] Refusing to transmit Neon JWT over insecure remote ws:// connection');
-        token = null;
-      }
-    } catch { token = null; }
-    this.accessToken = token;
+    // The game server fetches published definitions using its own private
+    // PostgreSQL connection. Never send database credentials through WebSocket.
+    const token = null;
+    this.accessToken = null;
     this._send({
       type: 'join',
       name: this.username,
