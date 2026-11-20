@@ -2561,6 +2561,44 @@ class ScriptRuntime {
       if(mesh.material){mesh.material.opacity=1-Math.max(0,Math.min(1,finite(part.transparency)));mesh.material.transparent=mesh.material.opacity<1;}
       return;
     }
+    // Authored parts are already rendered by custom_build. Update that mesh
+    // rather than creating a second coplanar mesh (Z-fighting).
+    const authored = (this.game.scene?.userData?.__markupiaWorldParts || [])
+      .find(m => m.parent && m.userData?.scriptName === part.name);
+    if (authored) {
+      if (action === 'delete') {
+        authored.visible = false;
+        return;
+      }
+      if (action !== 'upsert') return;
+      authored.visible = true;
+      const finite = (v, fallback=0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+      const pos=part.position||{}, rot=part.rotation||{}, size=part.size||{};
+      authored.position.set(finite(pos.x),finite(pos.y),finite(pos.z));
+      authored.rotation.set(
+        THREE.MathUtils.degToRad(finite(rot.x)),
+        THREE.MathUtils.degToRad(finite(rot.y)),
+        THREE.MathUtils.degToRad(finite(rot.z))
+      );
+      if (!authored.userData.__markupiaBaseSize) {
+        authored.geometry.computeBoundingBox();
+        const dims=new THREE.Vector3();
+        authored.geometry.boundingBox.getSize(dims);
+        authored.userData.__markupiaBaseSize={x:Math.max(dims.x,.0001),y:Math.max(dims.y,.0001),z:Math.max(dims.z,.0001)};
+      }
+      const base=authored.userData.__markupiaBaseSize;
+      authored.scale.set(
+        Math.max(.05,Math.abs(finite(size.x,base.x)))/base.x,
+        Math.max(.05,Math.abs(finite(size.y,base.y)))/base.y,
+        Math.max(.05,Math.abs(finite(size.z,base.z)))/base.z
+      );
+      const mats=Array.isArray(authored.material)?authored.material:[authored.material];
+      for(const mat of mats) {
+        if(typeof part.color==='string' && /^#[0-9a-fA-F]{6}$/.test(part.color))mat?.color?.set(part.color);
+        if(mat){mat.opacity=1-Math.max(0,Math.min(1,finite(part.transparency)));mat.transparent=mat.opacity<1;mat.needsUpdate=true;}
+      }
+      return;
+    }
     if(!this._serverWorldParts)this._serverWorldParts=new Map();
     let mesh=this._serverWorldParts.get(part.name);
     if(action==='delete'){
