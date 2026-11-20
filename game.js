@@ -2983,6 +2983,15 @@ class ScriptRuntime {
         rt.game._updateHealthBar();
       }
     };
+     Object.defineProperty(humanoid, "WalkSpeed", {
+    get: () => humanoid._walkSpeed ?? CONFIG.walkSpeed,
+    set: value => {
+        const speed = Number(value);
+        if (Number.isFinite(speed)) {
+            humanoid._walkSpeed = Math.max(0, speed);
+        }
+    }
+   });
     Object.defineProperties(humanoid, {
       Health: {
         get: () => rt.game.player?.health ?? 0,
