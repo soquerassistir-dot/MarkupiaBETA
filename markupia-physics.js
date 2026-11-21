@@ -118,15 +118,23 @@ function solve(a,b,c){
   const j=-(1+(vn< -2?restitution:0))*vn/Math.max(denom,EPS);
   const normalImpulse=mul(n,j);
   applyContactImpulse(a,normalImpulse,ra);applyContactImpulse(b,mul(normalImpulse,-1),rb);
-  const dv=sub(add(read(a.velocity),cross(read(a.angularVelocity),ra)),
-               add(read(b.velocity),cross(read(b.angularVelocity),rb)));
+  // Against an anchored floor, apply tangential friction through the centre
+  // of mass. This is deliberately a stable sliding approximation: using the
+  // single face-centre support point as a real friction lever arm creates
+  // artificial rocking/rolling in a one-contact OBB solver (no manifolds).
+  const floorContact=Math.abs(n.y)>.85&&(a.anchored||b.anchored);
+  const dv=floorContact?sub(read(a.velocity),read(b.velocity)):
+    sub(add(read(a.velocity),cross(read(a.angularVelocity),ra)),
+        add(read(b.velocity),cross(read(b.angularVelocity),rb)));
   const tangent=sub(dv,mul(n,dot(dv,n))),tl=length(tangent);
   if(tl>1e-6){
     const t=mul(tangent,1/tl);
     const fr=Math.sqrt(clamp(val(a.friction,.65),0,2)*clamp(val(b.friction,.65),0,2));
-    const denomT=sum+inverseAngular(a,ra,t)+inverseAngular(b,rb,t);
+    const denomT=floorContact?sum:sum+inverseAngular(a,ra,t)+inverseAngular(b,rb,t);
     const jt=clamp(-dot(dv,t)/Math.max(denomT,EPS),-fr*j,fr*j);
-    const f=mul(t,jt);applyContactImpulse(a,f,ra);applyContactImpulse(b,mul(f,-1),rb);
+    const f=mul(t,jt);
+    const ar=floorContact?v():ra,br=floorContact?v():rb;
+    applyContactImpulse(a,f,ar);applyContactImpulse(b,mul(f,-1),br);
   }
 }
 function step(bodies,dt,{gravity=196.2,iterations=6,onContact=null}={}){

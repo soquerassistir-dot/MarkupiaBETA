@@ -785,6 +785,28 @@ class PhysicsWorld {
     return false;
   }
 
+  pushableAhead(body, directionX, directionZ) {
+    const engine=window.MarkupiaPhysics;
+    const mag=Math.hypot(directionX,directionZ);
+    if(!engine || !body || mag<.2)return [];
+    const nx=directionX/mag,nz=directionZ/mag,origin=body.pos;
+    const probe={position:{x:origin.x+nx*.45,y:origin.y+Math.min(2.3,body.height*.45),z:origin.z+nz*.45},
+      size:{x:body.hx*2+.95,y:Math.min(body.height,4.6),z:body.hz*2+.95},
+      rotation:{x:0,y:0,z:0}};
+    const hits=[];
+    for(const b of this.boxes){
+      if(!b._markupiaDynamic || b._markupiaOwner?.visible===false)continue;
+      const pos=b._obb?.position||b.getCenter(new THREE.Vector3());
+      if(Math.abs(pos.x-origin.x)>7 || Math.abs(pos.z-origin.z)>7)continue;
+      if((pos.x-origin.x)*nx+(pos.z-origin.z)*nz < -.25)continue;
+      const obj=b._obb || {position:{x:pos.x,y:pos.y,z:pos.z},
+        size:(()=>{const sz=b.getSize(new THREE.Vector3());return {x:sz.x,y:sz.y,z:sz.z};})(),
+        rotation:{x:0,y:0,z:0}};
+      if(engine.contact(probe,obj))hits.push(b);
+    }
+    return hits;
+  }
+
   _verticalObbInterval(box,x,z){
     const shape=box._obb;if(!shape)return null;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(
@@ -811,12 +833,26 @@ class PhysicsWorld {
       let moved = false;
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
+        if (b._obb && window.MarkupiaPhysics) {
+          const c=window.MarkupiaPhysics.contact({
+            position:{x:p.x,y:p.y+h/2,z:p.z},
+            size:{x:hx*2,y:h,z:hz*2},rotation:{x:0,y:0,z:0}
+          },b._obb);
+          if(c && c.depth > EPS){
+            const shift=Math.min(c.depth+EPS,.45);
+            p.x+=c.normal.x*shift;
+            p.y+=c.normal.y*shift;
+            p.z+=c.normal.z*shift;
+            moved=true;
+          }
+          continue;
+        }
         if (b._meshOBB) continue;
         if (!(p.x - hx < b.max.x - EPS && p.x + hx > b.min.x + EPS &&
               p.y      < b.max.y - EPS && p.y + h  > b.min.y + EPS &&
               p.z - hz < b.max.z - EPS && p.z + hz > b.min.z + EPS)) continue;
         const up = b.max.y - p.y;
-        if (up <= 3) { p.y = b.max.y; moved = true; continue; }
+        if (up <= 3 && !b._markupiaDynamic) { p.y = b.max.y; moved = true; continue; }
         const pxn = (p.x + hx) - b.min.x, pxp = b.max.x - (p.x - hx);
         const pzn = (p.z + hz) - b.min.z, pzp = b.max.z - (p.z - hz);
         const m = Math.min(pxn, pxp, pzn, pzp);
@@ -840,6 +876,7 @@ class PhysicsWorld {
     let allowed = d;
     let blocked = false;
     let rise = 0;
+    let blockedByDynamic = false;
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
@@ -860,6 +897,7 @@ class PhysicsWorld {
           const candidate = d * hitAt;
           if (!blocked || Math.abs(candidate) < Math.abs(allowed)) allowed = candidate;
           blocked = true;
+          if(b._markupiaDynamic)blockedByDynamic=true;
           rise = Math.max(rise, b.max.y - y0);
         }
         continue;
@@ -872,6 +910,7 @@ class PhysicsWorld {
         const gap = aMin - (pa + half);
         if (gap >= -EPS && gap < d) {
           blocked = true;
+          if(b._markupiaDynamic)blockedByDynamic=true;
           if (gap < allowed) allowed = gap < 0 ? 0 : gap;
           const r = b.max.y - y0; if (r > rise) rise = r;
         }
@@ -879,6 +918,7 @@ class PhysicsWorld {
         const gap = aMax - (pa - half);
         if (gap <= EPS && gap > d) {
           blocked = true;
+          if(b._markupiaDynamic)blockedByDynamic=true;
           if (gap > allowed) allowed = gap > 0 ? 0 : gap;
           const r = b.max.y - y0; if (r > rise) rise = r;
         }
@@ -887,7 +927,8 @@ class PhysicsWorld {
 
     if (!blocked) { if (isX) p.x += d; else p.z += d; return; }
 
-    if (canStep && rise > EPS && rise <= body.stepHeight + 1e-6) {
+    // Dynamic rigid bodies are pushable, not automatic stairs.
+    if (canStep && !blockedByDynamic && rise > EPS && rise <= body.stepHeight + 1e-6) {
       const ny = y0 + rise;
       const tx = isX ? p.x + d : p.x, tz = isX ? p.z : p.z + d;
       if (!this._overlaps(list, p.x, ny, p.z, body.hx, body.hz, body.height) &&
@@ -2748,6 +2789,8 @@ class ScriptRuntime {
       const aabb=computeRotatedAABB(size.x,size.y,size.z,THREE.MathUtils.radToDeg(mesh.rotation.x),THREE.MathUtils.radToDeg(mesh.rotation.y),THREE.MathUtils.radToDeg(mesh.rotation.z));
       const box=new THREE.Box3(new THREE.Vector3(mesh.position.x-aabb.sx/2,mesh.position.y-aabb.sy/2,mesh.position.z-aabb.sz/2),new THREE.Vector3(mesh.position.x+aabb.sx/2,mesh.position.y+aabb.sy/2,mesh.position.z+aabb.sz/2));
       box._markupiaServer=true;box._stamp=0;
+      box._markupiaDynamic=!mesh.userData.serverAnchored;
+      box._markupiaOwner=mesh;
       if(Math.abs(mesh.rotation.x)+Math.abs(mesh.rotation.y)+Math.abs(mesh.rotation.z)>1e-5)box._obb={
         position:{x:mesh.position.x,y:mesh.position.y,z:mesh.position.z},
         size:{x:size.x,y:size.y,z:size.z},
@@ -5745,16 +5788,20 @@ class Game {
     const engine=window.MarkupiaPhysics,player=this.player?.body;
     if(!engine||!player||!this._previewBodies?.length)return;
     const mag=Math.hypot(x,z);if(mag<.25)return;
-    const now=performance.now();if(now-(this._lastLocalPartPush||0)<190)return;
+    const now=performance.now();if(now-(this._lastLocalPartPush||0)<195)return;
     const nx=x/mag,nz=z/mag;
-    const sensor={position:{x:player.pos.x,y:player.pos.y+2.5,z:player.pos.z},
-      size:{x:2.5,y:5,z:2.5},rotation:{x:0,y:0,z:0}};
-    for(const {state} of this._previewBodies){
-      if(!state.canCollide||!engine.contact(sensor,state))continue;
-      const toward=(state.position.x-player.pos.x)*nx+(state.position.z-player.pos.z)*nz;
-      if(toward<-.5)continue;
-      const impulse=Math.min(12,Math.max(2,(this.player?.serverWalkSpeed||CONFIG.walkSpeed)*.85));
-      engine.impulse(state,{x:nx*impulse,y:0,z:nz*impulse},{x:0,y:Math.min(.12,state.size.y*.08),z:0});
+    const close=new Set(this.physics.pushableAhead(player,nx,nz));
+    for(const {state,collider} of this._previewBodies){
+      if(!collider||!close.has(collider)||!state.canCollide)continue;
+      const m=engine.mass(state);
+      const target=Math.min(9,Math.max(.4,12/(1+m/75)));
+      const speed=state.velocity.x*nx+state.velocity.z*nz;
+      // Offline fallback receives pushes at a lower frequency than the server.
+      // Compensate for floor friction using a bounded short impulse.
+      const dv=Math.min(12,Math.max(0,target-speed));
+      if(dv<.03)continue;
+      const impulse=Math.min(320,m*dv);
+      engine.impulse(state,{x:nx*impulse,y:0,z:nz*impulse},{x:0,y:0,z:0});
       this._lastLocalPartPush=now;
     }
   }
@@ -5782,6 +5829,50 @@ class Game {
       }
     }
     this.physics.refreshBoxes();
+  }
+
+  _updateCollisionDebug(){
+    if(!this._debugColliders)return;
+    const group=this._debugColliders,cache=this._debugColliderMeshes;
+    const active=new Set();let count=0;
+    for(const b of this.physics.boxes){
+      if(++count>300)break;
+      active.add(b);
+      let mesh=cache.get(b);
+      if(!mesh){
+        mesh=new THREE.Mesh(this._debugColliderGeometry,
+          b._markupiaDynamic?this._debugDynamicMaterial:this._debugStaticMaterial);
+        mesh.frustumCulled=false;group.add(mesh);cache.set(b,mesh);
+      }
+      const pos=b._obb?.position || b.getCenter(new THREE.Vector3());
+      const size=b._obb?.size || b.getSize(new THREE.Vector3());
+      const rot=b._obb?.rotation||{x:0,y:0,z:0};
+      mesh.position.set(pos.x,pos.y,pos.z);
+      mesh.scale.set(size.x,size.y,size.z);
+      mesh.rotation.set(THREE.MathUtils.degToRad(rot.x||0),THREE.MathUtils.degToRad(rot.y||0),THREE.MathUtils.degToRad(rot.z||0));
+      mesh.material=b._markupiaDynamic?this._debugDynamicMaterial:this._debugStaticMaterial;
+    }
+    for(const [b,mesh] of cache)if(!active.has(b)){group.remove(mesh);cache.delete(b);}
+  }
+
+  toggleCollisionDebug(enabled=true){
+    if(this._debugColliders){
+      this.scene.remove(this._debugColliders);
+      this._debugColliderMeshes.clear();
+      this._debugColliderGeometry.dispose();
+      this._debugDynamicMaterial.dispose();
+      this._debugStaticMaterial.dispose();
+      this._debugColliders=null;
+    }
+    if(enabled){
+      this._debugColliders=new THREE.Group();
+      this._debugColliderMeshes=new Map();
+      this._debugColliderGeometry=new THREE.BoxGeometry(1,1,1);
+      this._debugDynamicMaterial=new THREE.MeshBasicMaterial({color:0xffbb33,wireframe:true,transparent:true,opacity:.55,depthTest:false});
+      this._debugStaticMaterial=new THREE.MeshBasicMaterial({color:0x3de5c5,wireframe:true,transparent:true,opacity:.5,depthTest:false});
+      this.scene.add(this._debugColliders);
+    }
+    return Boolean(this._debugColliders);
   }
 
   _setupPlayer() {
@@ -6316,8 +6407,11 @@ class Game {
     if (vy1 < -CONFIG.maxFallSpeed) vy1 = -CONFIG.maxFallSpeed;
     v.y = vy1;
     this.physics.move(body, v.x * dt, (vy0 + vy1) * 0.5 * dt, v.z * dt);
-    if(hasInput&&body.hitWall&&body.grounded){
-      if(this.network?.connected)this.network.sendPush?.({x:moveX,z:moveZ});
+    // A short unanchored Part can be lower than the player's stepHeight.
+    // It must still receive a push. Detect actual nearby dynamic colliders,
+    // not only hitWall, which misses step-up and touching-at-the-edge cases.
+    if(hasInput&&body.grounded&&this.physics.pushableAhead(body,moveX,moveZ).length){
+      if(this.network?.connected)this.network.sendPush({x:moveX,z:moveZ});
       else this._pushLocalParts(moveX,moveZ,dt);
     }
 
@@ -6455,6 +6549,7 @@ class Game {
     if (this.scriptRuntime) this.scriptRuntime.updateInteractions();
 
     this._updateCamera(dt);
+    this._updateCollisionDebug();
     this.renderer.render(this.scene, this.camera);
   }
 }
@@ -6536,6 +6631,7 @@ class Game {
     statusEl.textContent = 'Starting engine...';
     const game = new Game({ gameRow, profile, isPreview });
     window.__blockyWorld = game;
+    window.__markupiaShowHitboxes = (enabled=true) => game.toggleCollisionDebug(enabled);
 
     setTimeout(() => {
       document.getElementById('loading-game').classList.add('hidden');
