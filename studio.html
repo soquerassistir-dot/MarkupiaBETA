@@ -1063,6 +1063,9 @@ class Part extends Instance{
       Transparency:0,
       Anchored:true,
       CanCollide:true,
+      Density:1,
+      Friction:.65,
+      Restitution:.05,
       CastShadow:true,
       Reflectance:0,
       Decals:[]
@@ -2574,6 +2577,9 @@ const Studio={
       this._addProp(el,'Reflectance','range',inst.props.Reflectance,v=>inst.setReflectance(+v),{min:0,max:1,step:.05});
       this._addProp(el,'Anchored','bool',inst.props.Anchored,v=>inst.setAnchored(v));
       this._addProp(el,'CanCollide','bool',inst.props.CanCollide,v=>inst.setCanCollide(v));
+      this._addProp(el,'Density','number',inst.props.Density??1,v=>inst.props.Density=Math.max(.05,Math.min(100,+v||1)));
+      this._addProp(el,'Friction','number',inst.props.Friction??.65,v=>inst.props.Friction=Math.max(0,Math.min(2,Number(v)||0)));
+      this._addProp(el,'Restitution','number',inst.props.Restitution??.05,v=>inst.props.Restitution=Math.max(0,Math.min(.95,Number(v)||0)));
       this._addProp(el,'CastShadow','bool',inst.props.CastShadow,v=>inst.setCastShadow(v));
     } else if(inst instanceof Tool){
       this._addProp(el,'ToolTip','text',inst.props.ToolTip,v=>inst.props.ToolTip=String(v));
@@ -3614,7 +3620,8 @@ function serializePart(p){
     sx:+p.props.Size.x.toFixed(2),sy:+p.props.Size.y.toFixed(2),sz:+p.props.Size.z.toFixed(2),
     rx:+p.localRot.x.toFixed(2),ry:+p.localRot.y.toFixed(2),rz:+p.localRot.z.toFixed(2),
     color:p.props.Color,transparency:p.props.Transparency,reflectance:p.props.Reflectance,
-    anchored:p.props.Anchored,canCollide:p.props.CanCollide,castShadow:p.props.CastShadow
+    anchored:p.props.Anchored,canCollide:p.props.CanCollide,castShadow:p.props.CastShadow,
+    density:p.props.Density??1,friction:p.props.Friction??.65,restitution:p.props.Restitution??.05
   };
   if(p.isBaseplate) out.isBaseplate=true;
   if(p.props.Decals&&p.props.Decals.length) out.decals=p.props.Decals;
@@ -3838,6 +3845,9 @@ function cloneInstance(inst){
     c.setReflectance(inst.props.Reflectance);
     c.setAnchored(inst.props.Anchored);
     c.setCanCollide(inst.props.CanCollide);
+    c.props.Density=inst.props.Density;
+    c.props.Friction=inst.props.Friction;
+    c.props.Restitution=inst.props.Restitution;
     c.setCastShadow(inst.props.CastShadow);
     c.props.Decals=JSON.parse(JSON.stringify(inst.props.Decals||[]));
     c._rebuildDecals();
@@ -3937,6 +3947,9 @@ async function importMPLACE(file){
     p.setReflectance(pd.reflectance||0);
     p.setAnchored(pd.anchored!==false);
     p.setCanCollide(pd.canCollide!==false);
+    p.props.Density=Math.max(.05,Math.min(100,Number(pd.density)||1));
+    p.props.Friction=Math.max(0,Math.min(2,Number(pd.friction??.65)||0));
+    p.props.Restitution=Math.max(0,Math.min(.95,Number(pd.restitution??.05)||0));
     p.setCastShadow(pd.castShadow!==false);
     if(pd.isBaseplate) p.isBaseplate=true;
     if(Array.isArray(pd.decals)){p.props.Decals=pd.decals;p._rebuildDecals();}
@@ -4074,6 +4087,9 @@ async function openLoadModal(){
         p.setReflectance(pd.reflectance||0);
         p.setAnchored(pd.anchored!==false);
         p.setCanCollide(pd.canCollide!==false);
+        p.props.Density=Math.max(.05,Math.min(100,Number(pd.density)||1));
+        p.props.Friction=Math.max(0,Math.min(2,Number(pd.friction??.65)||0));
+        p.props.Restitution=Math.max(0,Math.min(.95,Number(pd.restitution??.05)||0));
         p.setCastShadow(pd.castShadow!==false);
         if(pd.isBaseplate) p.isBaseplate=true;
         if(Array.isArray(pd.decals)){p.props.Decals=pd.decals;p._rebuildDecals();}

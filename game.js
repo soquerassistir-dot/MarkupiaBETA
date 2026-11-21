@@ -7,6 +7,7 @@
    ============================================================ */
 
 import * as THREE from 'three';
+import './markupia-physics.js';
 import {attachMarkupiaEffects,tickMarkupiaEffects,updatePublishedEffect,applyRemoteMarkupiaEffect} from './markupia-effects.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -765,6 +766,8 @@ class PhysicsWorld {
   // Narrow phase: test player AABB against a MeshPart's rotated footprint.
   _touches(box, x, y, z, hx, hz, h) {
     if (!(y < box.max.y - EPS && y + h > box.min.y + EPS)) return false;
+    if (box._obb && window.MarkupiaPhysics) return !!window.MarkupiaPhysics.contact(
+      {position:{x,y:y+h/2,z},size:{x:hx*2,y:h,z:hz*2},rotation:{x:0,y:0,z:0}},box._obb);
     const obb = box._meshOBB;
     if (!obb) return x - hx < box.max.x - EPS && x + hx > box.min.x + EPS && z - hz < box.max.z - EPS && z + hz > box.min.z + EPS;
     const dx = x - obb.x, dz = z - obb.z;
@@ -780,6 +783,25 @@ class PhysicsWorld {
   _overlaps(list, x, y, z, hx, hz, h) {
     for (const box of list) if (this._touches(box, x, y, z, hx, hz, h)) return true;
     return false;
+  }
+
+  _verticalObbInterval(box,x,z){
+    const shape=box._obb;if(!shape)return null;
+    const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.degToRad(shape.rotation.x||0),
+      THREE.MathUtils.degToRad(shape.rotation.y||0),
+      THREE.MathUtils.degToRad(shape.rotation.z||0),'XYZ')).invert();
+    const origin=new THREE.Vector3(x-shape.position.x,-shape.position.y,z-shape.position.z).applyQuaternion(q);
+    const dir=new THREE.Vector3(0,1,0).applyQuaternion(q);
+    let lo=-Infinity,hi=Infinity;
+    for(const [i,k] of ['x','y','z'].entries()){
+      const half=Math.max(.025,Math.abs(shape.size[k])/2);
+      if(Math.abs(dir[k])<1e-9){if(Math.abs(origin[k])>half)return null;continue;}
+      const t0=(-half-origin[k])/dir[k],t1=(half-origin[k])/dir[k];
+      lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
+      if(lo>hi)return null;
+    }
+    return {bottom:lo,top:hi};
   }
 
   /* ---------- tira o corpo de dentro de caixas (spawn / teleporte) ---------- */
@@ -821,7 +843,7 @@ class PhysicsWorld {
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
-      if (b._meshOBB) {
+      if (b._meshOBB || b._obb) {
         if (y1 <= b.min.y + EPS || y0 >= b.max.y - EPS) continue;
         const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.2));
         let hitAt = null;
@@ -904,6 +926,18 @@ class PhysicsWorld {
     let landTop = -Infinity, ceilBottom = Infinity;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
+      if (b._obb) {
+        // OBB surface intersection, not the top of its inflated world AABB.
+        let interval=null;
+        for(const [sx,sz] of [[0,0],[hx*.65,0],[-hx*.65,0],[0,hz*.65],[0,-hz*.65]]){
+          const hit=this._verticalObbInterval(b,x+sx,z+sz);
+          if(hit && (!interval||hit.top>interval.top))interval=hit;
+        }
+        if(!interval)continue;
+        if(interval.top<=p.y+2*EPS && interval.top>landTop)landTop=interval.top;
+        if(interval.bottom>=p.y+h-2*EPS && interval.bottom<ceilBottom)ceilBottom=interval.bottom;
+        continue;
+      }
       if (b._meshOBB) {
         if (!this._touches(b, x, b.min.y - h/2, z, hx, hz, h + (b.max.y-b.min.y) + 2)) continue;
       } else {
@@ -2244,11 +2278,11 @@ const GENERATORS = {
         );
         mesh.userData.__physicsBox = physics.addBox(p.x, p.y, p.z, aabb.sx, aabb.sy, aabb.sz);
         mesh.userData.__physicsWorld = physics;
-        if (meshAsset || mesh.userData.partKind === 'MeshPart') {
-          mesh.userData.__physicsBox._meshOBB = {
-            x: p.x, z: p.z, hx: p.sx / 2, hz: p.sz / 2,
-            angle: THREE.MathUtils.degToRad(p.ry || 0)
-          };
+        mesh.userData.__physicsBox._markupiaOwner = mesh;
+        mesh.userData.__physicsBox._markupiaDynamic = p.anchored === false;
+        if ((p.rx || 0) !== 0 || (p.ry || 0) !== 0 || (p.rz || 0) !== 0) {
+          mesh.userData.__physicsBox._obb = {position:{x:p.x,y:p.y,z:p.z},
+            size:{x:p.sx,y:p.sy,z:p.sz},rotation:{x:p.rx||0,y:p.ry||0,z:p.rz||0}};
         }
       }
 
@@ -2547,7 +2581,7 @@ class ScriptRuntime {
   }
 
   _applyServerWorldPart(action,part) {
-    if(!this.running || !part || typeof part.name!=='string' || !/^[a-zA-Z0-9_.-]{1,64}$/.test(part.name))return;
+    if(!this.running || !part || typeof part.name!=='string' || !/^[a-zA-Z0-9_.() -]{1,64}$/.test(part.name))return;
     // Studio-authored Rigs already exist in the scene. Replication must animate
     // their original meshes, never create a second set of parts.
     const rigMatch=/^__rig_(\d+)_(.+)$/.exec(part.name);
@@ -2622,9 +2656,24 @@ class ScriptRuntime {
             box.min.set(authored.position.x-aabb.sx/2,authored.position.y-aabb.sy/2,authored.position.z-aabb.sz/2);
             box.max.set(authored.position.x+aabb.sx/2,authored.position.y+aabb.sy/2,authored.position.z+aabb.sz/2);
           }
-          if(authored.userData.__markupiaMeshHost||authored.userData.partKind==='MeshPart')box._meshOBB={x:authored.position.x,z:authored.position.z,hx:Math.max(.05,Math.abs(finite(size.x,1)))/2,hz:Math.max(.05,Math.abs(finite(size.z,1)))/2,angle:THREE.MathUtils.degToRad(finite(rot.y))};
+          box._markupiaOwner=authored;
+          box._markupiaDynamic=part.anchored===false;
+          if(finite(rot.x)||finite(rot.y)||finite(rot.z))box._obb={
+            position:{x:authored.position.x,y:authored.position.y,z:authored.position.z},
+            size:{x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))},
+            rotation:{x:finite(rot.x),y:finite(rot.y),z:finite(rot.z)}};
+          else delete box._obb;
+          delete box._meshOBB;
           physics.refreshBoxes();
         }
+      }
+      const preview=this.game._previewBodies?.find(item=>item.mesh===authored);
+      if(preview){
+        preview.state.position={x:authored.position.x,y:authored.position.y,z:authored.position.z};
+        preview.state.rotation={x:finite(rot.x),y:finite(rot.y),z:finite(rot.z)};
+        preview.state.size={x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))};
+        if(part.velocity&&['x','y','z'].every(k=>Number.isFinite(part.velocity[k])))preview.state.velocity={...part.velocity};
+        if(part.angularVelocity&&['x','y','z'].every(k=>Number.isFinite(part.angularVelocity[k])))preview.state.angularVelocity={...part.angularVelocity};
       }
       const mats=Array.isArray(authored.material)?authored.material:[authored.material];
       for(const mat of mats) {
@@ -2685,6 +2734,7 @@ class ScriptRuntime {
     mesh.material.opacity=1-Math.max(0,Math.min(1,Number(part.transparency)||0));
     mesh.material.transparent=mesh.material.opacity<1;
     mesh.userData.serverCanCollide=part.projectile !== true && part.canCollide!==false;
+    mesh.userData.serverAnchored=part.anchored!==false;
     this._rebuildServerWorldColliders();
   }
 
@@ -2697,7 +2747,12 @@ class ScriptRuntime {
       const size=mesh.scale;
       const aabb=computeRotatedAABB(size.x,size.y,size.z,THREE.MathUtils.radToDeg(mesh.rotation.x),THREE.MathUtils.radToDeg(mesh.rotation.y),THREE.MathUtils.radToDeg(mesh.rotation.z));
       const box=new THREE.Box3(new THREE.Vector3(mesh.position.x-aabb.sx/2,mesh.position.y-aabb.sy/2,mesh.position.z-aabb.sz/2),new THREE.Vector3(mesh.position.x+aabb.sx/2,mesh.position.y+aabb.sy/2,mesh.position.z+aabb.sz/2));
-      box._markupiaServer=true;box._stamp=0;physics.boxes.push(box);
+      box._markupiaServer=true;box._stamp=0;
+      if(Math.abs(mesh.rotation.x)+Math.abs(mesh.rotation.y)+Math.abs(mesh.rotation.z)>1e-5)box._obb={
+        position:{x:mesh.position.x,y:mesh.position.y,z:mesh.position.z},
+        size:{x:size.x,y:size.y,z:size.z},
+        rotation:{x:THREE.MathUtils.radToDeg(mesh.rotation.x),y:THREE.MathUtils.radToDeg(mesh.rotation.y),z:THREE.MathUtils.radToDeg(mesh.rotation.z)}};
+      physics.boxes.push(box);
     }
     physics.cells.clear();physics.big.length=0;
     for(const box of physics.boxes)physics._insert(box);
@@ -3963,7 +4018,7 @@ class ScriptRuntime {
     });
     Object.defineProperty(wrap, 'Position', {
       get: () => ({ x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }),
-      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); if (mesh.userData.__physicsBox) { const box = mesh.userData.__physicsBox; const center = box.getCenter(new THREE.Vector3()); box.translate(mesh.position.clone().sub(center)); if (box._meshOBB) { box._meshOBB.x = mesh.position.x; box._meshOBB.z = mesh.position.z; } mesh.userData.__physicsWorld?.refreshBoxes(); } this._queuePartSync(mesh); notify('Position'); } }
+      set: v => { if (v) { mesh.position.set(+v.x || 0, +v.y || 0, +v.z || 0); if (mesh.userData.__physicsBox) { const box = mesh.userData.__physicsBox; const center = box.getCenter(new THREE.Vector3()); box.translate(mesh.position.clone().sub(center)); if(box._obb)box._obb.position={x:mesh.position.x,y:mesh.position.y,z:mesh.position.z}; mesh.userData.__physicsWorld?.refreshBoxes(); } this._queuePartSync(mesh); notify('Position'); } }
     });
     Object.defineProperty(wrap, 'Size', {
       get: () => {
@@ -3986,7 +4041,8 @@ class ScriptRuntime {
             THREE.MathUtils.radToDeg(mesh.rotation.x), THREE.MathUtils.radToDeg(mesh.rotation.y), THREE.MathUtils.radToDeg(mesh.rotation.z));
           pb.min.set(mesh.position.x-dims.sx/2, mesh.position.y-dims.sy/2, mesh.position.z-dims.sz/2);
           pb.max.set(mesh.position.x+dims.sx/2, mesh.position.y+dims.sy/2, mesh.position.z+dims.sz/2);
-          if (pb._meshOBB) { pb._meshOBB.hx = (+v.x || 1)/2; pb._meshOBB.hz = (+v.z || 1)/2; }
+          if(pb._obb)pb._obb.size={x:Math.max(.05,Math.abs(+v.x||1)),y:Math.max(.05,Math.abs(+v.y||1)),z:Math.max(.05,Math.abs(+v.z||1))};
+          if(pb._meshOBB){pb._meshOBB.hx=(+v.x||1)/2;pb._meshOBB.hz=(+v.z||1)/2;}
           mesh.userData.__physicsWorld?.refreshBoxes();
         }
         this._queuePartSync(mesh); notify('Size');
@@ -4019,13 +4075,10 @@ class ScriptRuntime {
           );
           physicsBox.min.set(mesh.position.x - bounds.sx / 2, mesh.position.y - bounds.sy / 2, mesh.position.z - bounds.sz / 2);
           physicsBox.max.set(mesh.position.x + bounds.sx / 2, mesh.position.y + bounds.sy / 2, mesh.position.z + bounds.sz / 2);
-          if (physicsBox._meshOBB) {
-            physicsBox._meshOBB.angle = mesh.rotation.y;
-            physicsBox._meshOBB.x = mesh.position.x;
-            physicsBox._meshOBB.z = mesh.position.z;
-            physicsBox._meshOBB.hx = sx / 2;
-            physicsBox._meshOBB.hz = sz / 2;
-          }
+          physicsBox._obb={position:{x:mesh.position.x,y:mesh.position.y,z:mesh.position.z},
+            size:{x:sx,y:sy,z:sz},rotation:{x:THREE.MathUtils.radToDeg(mesh.rotation.x),
+              y:THREE.MathUtils.radToDeg(mesh.rotation.y),z:THREE.MathUtils.radToDeg(mesh.rotation.z)}};
+          delete physicsBox._meshOBB;
           mesh.userData.__physicsWorld?.refreshBoxes();
         }
         this._queuePartSync(mesh); notify('Rotation');
@@ -4408,6 +4461,7 @@ class Network {
       this.connected = true;
       this._setStatus('online');
       console.log('[network] WebSocket opened:', url);
+      if(!this.game._initialWorldSnapshot)this.game._spawnStartedAt=performance.now();
       this._sendJoin();
     };
 
@@ -4610,6 +4664,7 @@ class Network {
         this.game.scriptRuntime?._clearServerWorld();
         break;
       case 'world_snapshot':
+        this.game._initialWorldSnapshot=true;
         this.game.scriptRuntime?._clearServerWorld();
         for(const part of (Array.isArray(msg.parts)?msg.parts:[])) this.game.scriptRuntime?._applyServerWorldPart('upsert',part);
         break;
@@ -4705,6 +4760,13 @@ class Network {
     } catch { return false; }
   }
 
+  sendPush(direction){
+    if(!this.connected||!direction)return;
+    const now=performance.now();if(now-(this._lastPhysicsPush||0)<120)return;
+    this._lastPhysicsPush=now;
+    const mag=Math.hypot(direction.x,direction.z);
+    if(mag>.25)this._send({type:'player_push',direction:{x:direction.x/mag,z:direction.z/mag}});
+  }
   sendChat(text) { this._send({ type: 'chat', text }); }
 
   update(dt) {
@@ -5413,6 +5475,8 @@ class Game {
     this.ragdoll = null;
     this._respawnTimer = null;
 
+    this._initialWorldSnapshot=false;
+    this._spawnStartedAt=performance.now();
     this._build();
   }
 
@@ -5640,113 +5704,95 @@ class Game {
   }
 
   _setupPreviewPhysics() {
+    // Keep all authored objects in the scene; local simulation is a fallback
+    // until the server becomes authoritative. No duplicate hidden static boxes.
     this._previewBodies = [];
-    this._previewStaticPhysics = null;
-    // Local fallback for any game until an authoritative multiplayer server connects.
-    this._previewPhysicsActive = true;
-    if (!this._previewPhysicsActive) return;
-
+    this._previewPhysicsActive = !!window.MarkupiaPhysics;
+    if(!this._previewPhysicsActive){console.error('[physics] markupia-physics.js is missing');return;}
     const authored = Array.isArray(this.gameRow?.data?.parts) ? this.gameRow.data.parts : [];
     const worldMeshes = this.scene.userData.__markupiaWorldParts || [];
-    const dynamicBoxes = new Set();
-    for (let i = 0; i < authored.length; i++) {
-      const part = authored[i];
-      const mesh = worldMeshes[i];
-      if (!mesh || !part || part.anchored !== false) continue;
-      const sx = Math.max(.05, Math.abs(Number(part.sx) || 1));
-      const sy = Math.max(.05, Math.abs(Number(part.sy) || 1));
-      const sz = Math.max(.05, Math.abs(Number(part.sz) || 1));
-      const bounds = computeRotatedAABB(sx, sy, sz, Number(part.rx) || 0, Number(part.ry) || 0, Number(part.rz) || 0);
-      const body = {
-        pos: new THREE.Vector3(mesh.position.x, mesh.position.y - bounds.sy / 2, mesh.position.z),
-        vel: new THREE.Vector3(0, 0, 0),
-        hx: bounds.sx / 2, hz: bounds.sz / 2, height: bounds.sy,
-        grounded: false, stepHeight: 0, stepSmooth: 0,
-        hitWall: false, hitCeiling: false
-      };
-      const collider = mesh.userData.__physicsBox || null;
-      if (collider) dynamicBoxes.add(collider);
-      this._previewBodies.push({mesh, body, collider, canCollide: part.canCollide !== false, previousBottom: body.pos.y});
+    const colliderToDynamic=new Set();
+    for(let i=0;i<authored.length;i++){
+      const part=authored[i],mesh=worldMeshes[i];if(!mesh||!part||part.anchored!==false)continue;
+      const state={name:String(part.name||part.id||i),
+        position:{x:Number(part.x)||0,y:Number(part.y)||0,z:Number(part.z)||0},
+        size:{x:Math.max(.05,Math.abs(Number(part.sx)||1)),y:Math.max(.05,Math.abs(Number(part.sy)||1)),z:Math.max(.05,Math.abs(Number(part.sz)||1))},
+        rotation:{x:Number(part.rx)||0,y:Number(part.ry)||0,z:Number(part.rz)||0},
+        velocity:{x:0,y:0,z:0},angularVelocity:{x:0,y:0,z:0},
+        density:Math.max(.05,Number(part.density)||1),friction:Number(part.friction??.65),
+        restitution:Number(part.restitution??.05),anchored:false,canCollide:part.canCollide!==false};
+      const collider=mesh.userData.__physicsBox||null;
+      if(collider)colliderToDynamic.add(collider);
+      this._previewBodies.push({mesh,state,collider});
     }
-    if (!this._previewBodies.length) return;
-    // A dedicated static world avoids self-collision while each body moves.
-    this._previewStaticPhysics = new PhysicsWorld();
-    this._previewStaticPhysics.boxes = this.physics.boxes.filter(box => !dynamicBoxes.has(box));
-    this._previewStaticPhysics.refreshBoxes();
-    console.info('[Markupia Preview Physics] active with', this._previewBodies.length, 'unanchored Parts');
+    this._previewStatics=[];
+    // Authored anchored colliders and synthetic generator ground have one proxy each.
+    for(const collider of this.physics.boxes){
+      if(colliderToDynamic.has(collider))continue;
+      const center=collider.getCenter(new THREE.Vector3()),size=collider.getSize(new THREE.Vector3());
+      const obb=collider._obb;
+      this._previewStatics.push({name:'static'+this._previewStatics.length,
+        position:obb?{...obb.position}:{x:center.x,y:center.y,z:center.z},
+        size:obb?{...obb.size}:{x:size.x,y:size.y,z:size.z},
+        rotation:obb?{...obb.rotation}:{x:0,y:0,z:0},
+        anchored:true,canCollide:true,friction:.75,restitution:0});
+    }
+    this._spawnWorldReady = this.physics.boxes.length>0;
+    console.info('[Markupia Physics]',this._previewBodies.length,'dynamic bodies,',this._previewStatics.length,'static bodies');
+  }
+
+  _pushLocalParts(x,z,dt){
+    const engine=window.MarkupiaPhysics,player=this.player?.body;
+    if(!engine||!player||!this._previewBodies?.length)return;
+    const mag=Math.hypot(x,z);if(mag<.25)return;
+    const nx=x/mag,nz=z/mag;
+    const sensor={position:{x:player.pos.x,y:player.pos.y+2.5,z:player.pos.z},
+      size:{x:2.5,y:5,z:2.5},rotation:{x:0,y:0,z:0}};
+    for(const {state} of this._previewBodies){
+      if(!state.canCollide||!engine.contact(sensor,state))continue;
+      const toward=(state.position.x-player.pos.x)*nx+(state.position.z-player.pos.z)*nz;
+      if(toward<-.5)continue;
+      const impulse=22*dt*9;
+      engine.impulse(state,{x:nx*impulse,y:0,z:nz*impulse},{x:0,y:Math.min(.7,state.size.y*.25),z:0});
+    }
   }
 
   _updatePreviewPhysics(dt) {
-    if (!this._previewPhysicsActive || !this._previewBodies?.length) return;
-    // Never run a second physics simulation on top of the authoritative server.
-    if (this.network?.connected) return;
-    const staticPhysics = this._previewStaticPhysics;
-    for (const part of this._previewBodies) {
-      const body = part.body;
-      part.previousBottom = body.pos.y;
-      body.vel.y = Math.max(-CONFIG.maxFallSpeed, body.vel.y - CONFIG.gravity * dt);
-      if (part.canCollide) staticPhysics.move(body, body.vel.x * dt, body.vel.y * dt, body.vel.z * dt);
-      else {
-        body.pos.addScaledVector(body.vel, dt);
-        body.grounded = false;
-      }
-      if (body.grounded) {
-        body.vel.x *= Math.pow(.82, dt * 60);
-        body.vel.z *= Math.pow(.82, dt * 60);
-      }
-    }
-
-    // Approximate dynamic/dynamic stacking. This is AABB-only, not a 6-DoF
-    // rigid-body solver; pivoting, torque, hinges and springs remain unsupported.
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < this._previewBodies.length; i++) {
-        const a = this._previewBodies[i];
-        if (!a.canCollide) continue;
-        for (let j = i + 1; j < this._previewBodies.length; j++) {
-          const b = this._previewBodies[j];
-          if (!b.canCollide) continue;
-          const xOverlap = a.body.hx + b.body.hx - Math.abs(a.body.pos.x - b.body.pos.x);
-          const zOverlap = a.body.hz + b.body.hz - Math.abs(a.body.pos.z - b.body.pos.z);
-          const yOverlap = Math.min(a.body.pos.y + a.body.height, b.body.pos.y + b.body.height) - Math.max(a.body.pos.y, b.body.pos.y);
-          if (xOverlap <= 0 || zOverlap <= 0 || yOverlap <= 0) continue;
-          const above = a.body.pos.y >= b.body.pos.y ? a : b;
-          const below = above === a ? b : a;
-          const belowTop = below.body.pos.y + below.body.height;
-          if (above.previousBottom >= belowTop - Math.max(1, Math.abs(above.body.vel.y) * dt * 1.5)) {
-            above.body.pos.y = belowTop;
-            above.body.vel.y = Math.max(0, above.body.vel.y);
-            above.body.grounded = true;
-          } else if (xOverlap < zOverlap) {
-            const dir = Math.sign(a.body.pos.x - b.body.pos.x) || 1;
-            a.body.pos.x += dir * xOverlap / 2;
-            b.body.pos.x -= dir * xOverlap / 2;
-            a.body.vel.x = 0;
-            b.body.vel.x = 0;
-          } else {
-            const dir = Math.sign(a.body.pos.z - b.body.pos.z) || 1;
-            a.body.pos.z += dir * zOverlap / 2;
-            b.body.pos.z -= dir * zOverlap / 2;
-            a.body.vel.z = 0;
-            b.body.vel.z = 0;
-          }
+    if(!this._previewPhysicsActive||!this._previewBodies?.length)return;
+    if(this.network?.connected)return;
+    const engine=window.MarkupiaPhysics;
+    const all=[...this._previewStatics,...this._previewBodies.map(item=>item.state)];
+    // A moving character may push light Parts even without a server.
+    const char=this.player?.body;
+    if(char && !this.player.dead){
+      const pv=char.vel,hs=Math.hypot(pv.x,pv.z);
+      if(hs>1){
+        const playerBox={position:{x:char.pos.x,y:char.pos.y+2.5,z:char.pos.z},
+          size:{x:2.5,y:5,z:2.5},rotation:{x:0,y:0,z:0}};
+        for(const {state} of this._previewBodies){
+          if(!state.canCollide||!engine.contact(playerBox,state))continue;
+          const nx=pv.x/hs,nz=pv.z/hs;
+          const toward=(state.position.x-char.pos.x)*nx+(state.position.z-char.pos.z)*nz;
+          if(toward>=-.5)engine.impulse(state,{x:nx*hs*1.4*dt*9,y:0,z:nz*hs*1.4*dt*9},
+            {x:0,y:Math.min(.7,state.size.y*.25),z:0});
         }
       }
     }
-
-    for (const part of this._previewBodies) {
-      const {mesh, body, collider} = part;
-      mesh.position.set(body.pos.x, body.pos.y + body.height / 2, body.pos.z);
-      if (collider) {
-        collider.min.set(body.pos.x - body.hx, body.pos.y, body.pos.z - body.hz);
-        collider.max.set(body.pos.x + body.hx, body.pos.y + body.height, body.pos.z + body.hz);
-        if (collider._meshOBB) {
-          collider._meshOBB.x = body.pos.x;
-          collider._meshOBB.z = body.pos.z;
-        }
+    // Multiple substeps prevent fast blocks tunnelling through a thin Baseplate.
+    const count=3;
+    for(let n=0;n<count;n++)engine.step(all,dt/count,{gravity:CONFIG.gravity,iterations:5});
+    for(const {mesh,state,collider} of this._previewBodies){
+      mesh.position.set(state.position.x,state.position.y,state.position.z);
+      mesh.rotation.set(...['x','y','z'].map(k=>THREE.MathUtils.degToRad(state.rotation[k])));
+      if(collider){
+        const aabb=engine.aabb(state);
+        collider.min.set(aabb.min.x,aabb.min.y,aabb.min.z);
+        collider.max.set(aabb.max.x,aabb.max.y,aabb.max.z);
+        if(state.rotation.x||state.rotation.y||state.rotation.z)collider._obb={position:{...state.position},size:{...state.size},rotation:{...state.rotation}};
+        else delete collider._obb;
+        delete collider._meshOBB;
       }
     }
-    // Rebuild broadphase after moving the body proxies so player collisions
-    // and raycasts see the new positions during the next physics step.
     this.physics.refreshBoxes();
   }
 
@@ -6225,6 +6271,10 @@ class Game {
 
   _updatePlayer(dt) {
     if (this._restartLock || !this.player || this.player.dead) return;
+    // Do not let the first spawn free-fall while the server's authoritative
+    // colliders have not arrived. Offline maps continue normally.
+    if(this.network?.connected && !this._initialWorldSnapshot &&
+       performance.now()-this._spawnStartedAt<8000){this.player.body.vel.y=0;return;}
     const pl = this.player, body = pl.body, v = body.vel;
     const M = CONFIG.move;
     body.prevPos.copy(body.pos);
@@ -6278,6 +6328,10 @@ class Game {
     if (vy1 < -CONFIG.maxFallSpeed) vy1 = -CONFIG.maxFallSpeed;
     v.y = vy1;
     this.physics.move(body, v.x * dt, (vy0 + vy1) * 0.5 * dt, v.z * dt);
+    if(hasInput&&body.hitWall&&body.grounded){
+      if(this.network?.connected)this.network.sendPush?.({x:moveX,z:moveZ});
+      else this._pushLocalParts(moveX,moveZ,dt);
+    }
 
     /* ---- direção do corpo ---- */
     if (this.shiftLock) {
