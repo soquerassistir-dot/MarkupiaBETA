@@ -2662,12 +2662,19 @@ class ScriptRuntime {
       authored.visible = true;
       const finite = (v, fallback=0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
       const pos=part.position||{}, rot=part.rotation||{}, size=part.size||{};
+      const smoothPart=part.anchored===false && authored.userData.__netSeen && this.game.network?.connected;
+      const prevPos=smoothPart?authored.position.clone():null, prevRot=smoothPart?authored.quaternion.clone():null;
       authored.position.set(finite(pos.x),finite(pos.y),finite(pos.z));
-      authored.rotation.set(
-        THREE.MathUtils.degToRad(finite(rot.x)),
-        THREE.MathUtils.degToRad(finite(rot.y)),
-        THREE.MathUtils.degToRad(finite(rot.z))
-      );
+      if(part.quaternion && ['x','y','z','w'].every(k=>Number.isFinite(Number(part.quaternion[k])))){
+        const q=part.quaternion;
+        authored.quaternion.set(Number(q.x),Number(q.y),Number(q.z),Number(q.w)).normalize();
+      }else{
+        authored.rotation.set(
+          THREE.MathUtils.degToRad(finite(rot.x)),
+          THREE.MathUtils.degToRad(finite(rot.y)),
+          THREE.MathUtils.degToRad(finite(rot.z))
+        );
+      }
       if (!authored.userData.__markupiaBaseSize) {
         authored.geometry.computeBoundingBox();
         const dims=new THREE.Vector3();
@@ -2699,6 +2706,7 @@ class ScriptRuntime {
           }
           box._markupiaOwner=authored;
           box._markupiaDynamic=part.anchored===false;
+          authored.userData.__lastColliderSize={x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))};
           if(finite(rot.x)||finite(rot.y)||finite(rot.z))box._obb={
             position:{x:authored.position.x,y:authored.position.y,z:authored.position.z},
             size:{x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))},
@@ -2708,6 +2716,12 @@ class ScriptRuntime {
           physics.refreshBoxes();
         }
       }
+      if(smoothPart){
+        const targetPos=authored.position.clone(),targetQuat=authored.quaternion.clone();
+        authored.position.copy(prevPos);authored.quaternion.copy(prevRot);
+        (this._netSmoothing ||= new Map()).set(authored,{targetPos,targetQuat,kind:'authored'});
+      }
+      authored.userData.__netSeen=true;
       const preview=this.game._previewBodies?.find(item=>item.mesh===authored);
       if(preview){
         preview.state.position={x:authored.position.x,y:authored.position.y,z:authored.position.z};
@@ -2751,10 +2765,15 @@ class ScriptRuntime {
       this._serverWorldParts.set(part.name,mesh);
     }
     const vec=(v,def=0,limit=10000)=>['x','y','z'].map(k=>Number.isFinite(Number(v?.[k]))?Math.max(-limit,Math.min(limit,Number(v[k]))):def);
+    const smoothPart=part.anchored===false && mesh.userData.__netSeen && this.game.network?.connected;
+    const prevPos=smoothPart?mesh.position.clone():null,prevQuat=smoothPart?mesh.quaternion.clone():null;
     mesh.position.set(...vec(part.position));
     mesh.scale.set(...vec(part.size,1,4096).map(v=>Math.max(.05,Math.abs(v))));
     const rot=vec(part.rotation,0,360);
-    mesh.rotation.set(...rot.map(v=>THREE.MathUtils.degToRad(v)));
+    if(part.quaternion && ['x','y','z','w'].every(k=>Number.isFinite(Number(part.quaternion[k])))){
+      const q=part.quaternion;
+      mesh.quaternion.set(Number(q.x),Number(q.y),Number(q.z),Number(q.w)).normalize();
+    } else mesh.rotation.set(...rot.map(v=>THREE.MathUtils.degToRad(v)));
     if (part.projectile === true && typeof part.meshUrl === 'string' && /^https:\/\//.test(part.meshUrl) && mesh.userData.partMeshUrl !== part.meshUrl) {
       mesh.userData.partMeshUrl = part.meshUrl;
       loadGLTFCloned(part.meshUrl).then(model => {
@@ -2776,7 +2795,44 @@ class ScriptRuntime {
     mesh.material.transparent=mesh.material.opacity<1;
     mesh.userData.serverCanCollide=part.projectile !== true && part.canCollide!==false;
     mesh.userData.serverAnchored=part.anchored!==false;
+    if(smoothPart){
+      const targetPos=mesh.position.clone(),targetQuat=mesh.quaternion.clone();
+      mesh.position.copy(prevPos);mesh.quaternion.copy(prevQuat);
+      (this._netSmoothing ||= new Map()).set(mesh,{targetPos,targetQuat,kind:'server'});
+    }
+    mesh.userData.__netSeen=true;
     this._rebuildServerWorldColliders();
+  }
+
+  _updateServerBodyInterpolation(dt){
+    if(!this._netSmoothing?.size)return;
+    const factor=Math.min(1,1-Math.exp(-Math.max(0,dt)*24));
+    let authoredMoved=false,serverMoved=false;
+    for(const [mesh,v] of this._netSmoothing){
+      if(!mesh.parent){this._netSmoothing.delete(mesh);continue;}
+      mesh.position.lerp(v.targetPos,factor);
+      mesh.quaternion.slerp(v.targetQuat,factor);
+      if(mesh.position.distanceToSquared(v.targetPos)<.000025 && mesh.quaternion.angleTo(v.targetQuat)<.001){
+        mesh.position.copy(v.targetPos);mesh.quaternion.copy(v.targetQuat);this._netSmoothing.delete(mesh);
+      }
+      if(v.kind==='server')serverMoved=true;
+      else {
+        const box=mesh.userData.__physicsBox,physics=mesh.userData.__physicsWorld;
+        if(!box||!physics)continue;
+        const size=box._obb?.size || mesh.userData.__lastColliderSize;
+        if(!size)continue;
+        const rot=mesh.rotation;
+        const rx=THREE.MathUtils.radToDeg(rot.x),ry=THREE.MathUtils.radToDeg(rot.y),rz=THREE.MathUtils.radToDeg(rot.z);
+        const bounds=computeRotatedAABB(size.x,size.y,size.z,rx,ry,rz);
+        box.min.set(mesh.position.x-bounds.sx/2,mesh.position.y-bounds.sy/2,mesh.position.z-bounds.sz/2);
+        box.max.set(mesh.position.x+bounds.sx/2,mesh.position.y+bounds.sy/2,mesh.position.z+bounds.sz/2);
+        if(Math.abs(rx)+Math.abs(ry)+Math.abs(rz)>1e-5){box._obb={position:{x:mesh.position.x,y:mesh.position.y,z:mesh.position.z},size:{...size},rotation:{x:rx,y:ry,z:rz}};}
+        else delete box._obb;
+        authoredMoved=true;
+      }
+    }
+    if(serverMoved)this._rebuildServerWorldColliders();
+    if(authoredMoved)this.game.physics?.refreshBoxes();
   }
 
   _rebuildServerWorldColliders(){
@@ -6549,6 +6605,7 @@ class Game {
     if (this.scriptRuntime) this.scriptRuntime.updateInteractions();
 
     this._updateCamera(dt);
+    this.scriptRuntime?._updateServerBodyInterpolation(dt);
     this._updateCollisionDebug();
     this.renderer.render(this.scene, this.camera);
   }
