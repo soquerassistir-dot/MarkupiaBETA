@@ -4861,13 +4861,7 @@ class Network {
     } catch { return false; }
   }
 
-  sendPush(direction){
-    if(!this.connected||!direction)return;
-    const now=performance.now();if(now-(this._lastPhysicsPush||0)<120)return;
-    this._lastPhysicsPush=now;
-    const mag=Math.hypot(direction.x,direction.z);
-    if(mag>.25)this._send({type:'player_push',direction:{x:direction.x/mag,z:direction.z/mag}});
-  }
+
   sendChat(text) { this._send({ type: 'chat', text }); }
 
   update(dt) {
@@ -6465,14 +6459,6 @@ class Game {
     if (vy1 < -CONFIG.maxFallSpeed) vy1 = -CONFIG.maxFallSpeed;
     v.y = vy1;
     this.physics.move(body, v.x * dt, (vy0 + vy1) * 0.5 * dt, v.z * dt);
-    // A short unanchored Part can be lower than the player's stepHeight.
-    // It must still receive a push. Detect actual nearby dynamic colliders,
-    // not only hitWall, which misses step-up and touching-at-the-edge cases.
-    if(hasInput&&body.grounded&&this.physics.pushableAhead(body,moveX,moveZ).length){
-      if(this.network?.connected)this.network.sendPush({x:moveX,z:moveZ});
-      else this._pushLocalParts(moveX,moveZ,dt);
-    }
-
     /* ---- direção do corpo ---- */
     if (this.shiftLock) {
       pl.turnRate = M.shiftLockTurnRate;
