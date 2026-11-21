@@ -2806,7 +2806,7 @@ class ScriptRuntime {
 
   _updateServerBodyInterpolation(dt){
     if(!this._netSmoothing?.size)return;
-    const factor=Math.min(1,1-Math.exp(-Math.max(0,dt)*24));
+    const factor=Math.min(1,1-Math.exp(-Math.max(0,dt)*35));
     let authoredMoved=false,serverMoved=false;
     for(const [mesh,v] of this._netSmoothing){
       if(!mesh.parent){this._netSmoothing.delete(mesh);continue;}
