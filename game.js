@@ -5745,6 +5745,7 @@ class Game {
     const engine=window.MarkupiaPhysics,player=this.player?.body;
     if(!engine||!player||!this._previewBodies?.length)return;
     const mag=Math.hypot(x,z);if(mag<.25)return;
+    const now=performance.now();if(now-(this._lastLocalPartPush||0)<190)return;
     const nx=x/mag,nz=z/mag;
     const sensor={position:{x:player.pos.x,y:player.pos.y+2.5,z:player.pos.z},
       size:{x:2.5,y:5,z:2.5},rotation:{x:0,y:0,z:0}};
@@ -5752,8 +5753,9 @@ class Game {
       if(!state.canCollide||!engine.contact(sensor,state))continue;
       const toward=(state.position.x-player.pos.x)*nx+(state.position.z-player.pos.z)*nz;
       if(toward<-.5)continue;
-      const impulse=22*dt*9;
-      engine.impulse(state,{x:nx*impulse,y:0,z:nz*impulse},{x:0,y:Math.min(.7,state.size.y*.25),z:0});
+      const impulse=Math.min(12,Math.max(2,(this.player?.serverWalkSpeed||CONFIG.walkSpeed)*.85));
+      engine.impulse(state,{x:nx*impulse,y:0,z:nz*impulse},{x:0,y:Math.min(.12,state.size.y*.08),z:0});
+      this._lastLocalPartPush=now;
     }
   }
 
@@ -5762,22 +5764,8 @@ class Game {
     if(this.network?.connected)return;
     const engine=window.MarkupiaPhysics;
     const all=[...this._previewStatics,...this._previewBodies.map(item=>item.state)];
-    // A moving character may push light Parts even without a server.
-    const char=this.player?.body;
-    if(char && !this.player.dead){
-      const pv=char.vel,hs=Math.hypot(pv.x,pv.z);
-      if(hs>1){
-        const playerBox={position:{x:char.pos.x,y:char.pos.y+2.5,z:char.pos.z},
-          size:{x:2.5,y:5,z:2.5},rotation:{x:0,y:0,z:0}};
-        for(const {state} of this._previewBodies){
-          if(!state.canCollide||!engine.contact(playerBox,state))continue;
-          const nx=pv.x/hs,nz=pv.z/hs;
-          const toward=(state.position.x-char.pos.x)*nx+(state.position.z-char.pos.z)*nz;
-          if(toward>=-.5)engine.impulse(state,{x:nx*hs*1.4*dt*9,y:0,z:nz*hs*1.4*dt*9},
-            {x:0,y:Math.min(.7,state.size.y*.25),z:0});
-        }
-      }
-    }
+    // Player hits use _pushLocalParts after PhysicsWorld.move detects a wall.
+    // Applying them again here every simulation tick caused perpetual rolling.
     // Multiple substeps prevent fast blocks tunnelling through a thin Baseplate.
     const count=3;
     for(let n=0;n<count;n++)engine.step(all,dt/count,{gravity:CONFIG.gravity,iterations:5});
