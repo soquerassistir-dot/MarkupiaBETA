@@ -2695,9 +2695,11 @@ class ScriptRuntime {
         if(part.canCollide===false){
           if(box){const i=physics.boxes.indexOf(box);if(i>=0)physics.boxes.splice(i,1);delete authored.userData.__physicsBox;physics.refreshBoxes();}
         }else{
+          const currentEuler=new THREE.Euler().setFromQuaternion(authored.quaternion,'XYZ');
+          const colliderRotation={x:THREE.MathUtils.radToDeg(currentEuler.x),y:THREE.MathUtils.radToDeg(currentEuler.y),z:THREE.MathUtils.radToDeg(currentEuler.z)};
           const aabb=computeRotatedAABB(
             Math.max(.05,Math.abs(finite(size.x,1))),Math.max(.05,Math.abs(finite(size.y,1))),Math.max(.05,Math.abs(finite(size.z,1))),
-            finite(rot.x),finite(rot.y),finite(rot.z)
+            colliderRotation.x,colliderRotation.y,colliderRotation.z
           );
           if(!box){box=physics.addBox(authored.position.x,authored.position.y,authored.position.z,aabb.sx,aabb.sy,aabb.sz);authored.userData.__physicsBox=box;authored.userData.__physicsWorld=physics;}
           else{
@@ -2707,10 +2709,10 @@ class ScriptRuntime {
           box._markupiaOwner=authored;
           box._markupiaDynamic=part.anchored===false;
           authored.userData.__lastColliderSize={x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))};
-          if(finite(rot.x)||finite(rot.y)||finite(rot.z))box._obb={
+          if(colliderRotation.x||colliderRotation.y||colliderRotation.z)box._obb={
             position:{x:authored.position.x,y:authored.position.y,z:authored.position.z},
             size:{x:Math.max(.05,Math.abs(finite(size.x,1))),y:Math.max(.05,Math.abs(finite(size.y,1))),z:Math.max(.05,Math.abs(finite(size.z,1)))},
-            rotation:{x:finite(rot.x),y:finite(rot.y),z:finite(rot.z)}};
+            rotation:colliderRotation};
           else delete box._obb;
           delete box._meshOBB;
           physics.refreshBoxes();
