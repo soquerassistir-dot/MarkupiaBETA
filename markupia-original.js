@@ -1560,6 +1560,7 @@ async function onLoggedIn(user){
   joinPresence();
   await loadAllDMs();
   initDMChannel();
+  markupiaCalls.begin();
   initFriendRealtime();
   renderDMFriendList();
   updateDMBadge();
@@ -1608,6 +1609,7 @@ $('logout-btn').addEventListener('click',async()=>{
   if(state.friendChannel){try{await sb.removeChannel(state.friendChannel)}catch{}state.friendChannel=null}
   state._sentMsgIds = new Set();
   state._friendRefreshTimer = null;
+  markupiaCalls.stop();
   state.user=null;state.profile=null;state.privateBirthdate=null;state.privateBirthdateLoaded=false;state.outfits=[];state.outfitsError=null;state.dmDay=null;state.dmCal.open=false;
   state.avatarViewers.forEach(v=>{try{v.dispose()}catch(e){}});state.avatarViewers.clear();
   if (state._itemThumbDisposers) { for (const fn of state._itemThumbDisposers) { try { fn(); } catch(e){} } state._itemThumbDisposers = []; }
@@ -2659,6 +2661,8 @@ async function renderDMConversation(friendId){
   const online = !!state.presenceByUser[friendId];
   convEl.innerHTML =
     '<div class="dm-conv-header"><div class="dm-friend-avatar">' + (online ? '<div class="online-dot"></div>' : '') + '</div><div class="dm-conv-header-info"><div class="dm-conv-header-name">' + esc(f.username) + '</div><div class="dm-conv-header-status' + (online ? ' online' : '') + '">' + (online ? 'Online' : 'Offline') + '</div></div>' +
+      '<button type="button" class="dm-call-start" id="dm-call-voice" title="Voice call">Call</button>' +
+      '<button type="button" class="dm-call-start" id="dm-call-video" title="Video call">Video</button>' +
       '<button type="button" class="dm-cal-btn" id="dm-cal-btn" title="Browse messages by day">' + DM_CAL_ICON + '</button></div>' +
     '<div id="dm-day-banner" style="display:none"></div>' +
     '<div class="dm-messages" id="dm-messages"></div>' +
@@ -2671,6 +2675,8 @@ async function renderDMConversation(friendId){
   renderDMMessagesArea(friendId);
   if (state.dmCal.open && state.dmCal.friendId === friendId) renderDMCalendar(friendId);
   $('dm-cal-btn').addEventListener('click', () => toggleDMCalendar(friendId));
+  $('dm-call-voice').addEventListener('click', () => markupiaCalls.start(friendId, false));
+  $('dm-call-video').addEventListener('click', () => markupiaCalls.start(friendId, true));
 
   const input = $('dm-input'), send = $('dm-send');
   const doSend = async () => { const text = input.value.trim(); if (!text) return; input.value = ''; await sendDM(friendId, text); };
@@ -3119,3 +3125,7 @@ $('userprofile-back').addEventListener('click', () => {
   catch (e) { console.error('[Markupia] Erro na inicializacao:', e); }
   finally { setTimeout(() => { $('loading-screen')?.classList.add('hidden'); }, 500); }
 })();
+
+// Private WebRTC calls: signaling is isolated from game and DM messages.
+import { markupiaCalls, setMarkupiaCallUser } from "./markupia-calls.js";
+setMarkupiaCallUser(() => state.user);
