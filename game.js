@@ -2214,8 +2214,11 @@ const GENERATORS = {
 
   custom_build(scene, physics, data) {
     const parts0 = (data && data.parts) || [];
-    const hasCustomBaseplate = parts0.some(p => p.isBaseplate === true);
-    const skipBP = (data && data.noBaseplate === true) || hasCustomBaseplate;
+    // A saved Studio world owns its floor geometry. Never inject a second
+    // baseplate into an authored map, even if its baseplate was renamed,
+    // resized or saved without the legacy isBaseplate marker.
+    const hasAuthoredWorld = Array.isArray(parts0) && parts0.length > 0;
+    const skipBP = (data && data.noBaseplate === true) || hasAuthoredWorld;
     if (!skipBP) {
       const BP = 256;
       const bpTex = getStudTexture(BP, BP);
