@@ -4575,6 +4575,8 @@ class Network {
 
     this.ws.onclose = () => {
       this.connected = false;
+      this._markupiaWelcomeReceived = false;
+      this._markupiaWorldReceived = false;
       this._setStatus('offline');
       this._refreshAttempted = false;
       
@@ -4675,6 +4677,7 @@ class Network {
         }
         break;
       case 'welcome':
+        this._markupiaWelcomeReceived = true;
         this.id = msg.id;
         console.log('[network] Joined room:', msg.room, 'as', msg.id);
         if (msg.room) this.room = msg.room;
@@ -4765,6 +4768,7 @@ class Network {
         this.game.scriptRuntime?._clearServerWorld();
         break;
       case 'world_snapshot':
+        this._markupiaWorldReceived = true;
         this.game._initialWorldSnapshot=true;
         this.game.scriptRuntime?._clearServerWorld();
         for(const part of (Array.isArray(msg.parts)?msg.parts:[])) this.game.scriptRuntime?._applyServerWorldPart('upsert',part);
@@ -6669,21 +6673,40 @@ class Game {
       gameRow = data;
     }
 
-    statusEl.textContent = 'Loading store items...';
+    window.MarkupiaJoinScreen?.setGame(gameRow);
+    window.MarkupiaJoinScreen?.setStage('Loading experience','Loading assets...',48);
     await loadStoreItems(sb);
     setupStoreRealtime(sb);
-
-    statusEl.textContent = 'Starting engine...';
+    window.MarkupiaJoinScreen?.setStage('Preparing world','Initializing engine...',65);
     const game = new Game({ gameRow, profile, isPreview });
     window.__blockyWorld = game;
     window.__markupiaShowHitboxes = (enabled=true) => game.toggleCollisionDebug(enabled);
-
-    setTimeout(() => {
-      document.getElementById('loading-game').classList.add('hidden');
-      game._gameStarted = true;
-      game._requestLock();
-      game.start();
-    }, 250);
+    if (isPreview && !['localhost','127.0.0.1'].includes(location.hostname)) {
+      window.MarkupiaJoinScreen?.setStage('Starting preview','Offline Studio preview',94);
+    } else {
+      const startedAt=performance.now();
+      while (!game.fatalError) {
+        const net=game.network;
+        if(net?._markupiaWelcomeReceived && net?._markupiaWorldReceived) break;
+        const connected=Boolean(net?.connected);
+        window.MarkupiaJoinScreen?.setStage(
+          connected ? 'Synchronizing world' : 'Connecting to server',
+          !connected ? 'Finding server...' : !net._markupiaWelcomeReceived ? 'Joining room...' : 'Loading server world...',
+          connected ? 82 : 72
+        );
+        if (performance.now()-startedAt>45000) {
+          game._showFatalError('Could not complete server connection and world synchronization. Please try again.');
+          return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,120));
+      }
+      if(game.fatalError)return;
+    }
+    window.MarkupiaJoinScreen?.setStage('Starting experience','Ready!',100);
+    game._gameStarted = true;
+    game.start();
+    window.MarkupiaJoinScreen?.finish();
+    game._requestLock();
   } catch (err) {
     console.error(err);
     statusEl.textContent = 'Error: ' + err.message;
